@@ -7,15 +7,15 @@ import random
 from theme import Theme
 
 class BlinkingLightGrid(QWidget):
-    def __init__(self, rows=5, cols=10):
-        super().__init__()
+    def __init__(self, rows=5, cols=10, blink_interval=500, parent=None):
+        super().__init__(parent)
         self.rows = rows
         self.cols = cols
         self.lights = [[Theme.light_off for _ in range(cols)] for _ in range(rows)]
-
+        self.blink_interval = blink_interval
         self.timer = QTimer()
         self.timer.timeout.connect(self.blink_lights)
-        self.timer.start(300)
+        self.timer.start(self.blink_interval)
 
         self.setMinimumHeight(150)
 

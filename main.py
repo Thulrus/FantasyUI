@@ -1,10 +1,14 @@
 # main.py
 import sys
-from PyQt6.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout
+from PyQt6.QtWidgets import QApplication, QMainWindow, QWidget, QVBoxLayout, QGridLayout
 from widgets.line_graph import LineGraphWidget
 from widgets.blinking_grid import BlinkingLightGrid
 from widgets.terminal_log import TerminalLog
-
+from widgets.large_text import LargeTextWidget
+from widgets.perlin_grid import PerlinLightGrid
+from widgets.circular_gauge import CircularGaugeWidget
+from widgets.linear_gauge import LinearGaugeWidget
+from theme import Theme  # Assuming you have a theme module for colors
 
 
 class MainWindow(QMainWindow):
@@ -12,24 +16,46 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Fictional User Interface")
         self.setGeometry(100, 100, 1000, 600)
+        #set the window background color to Theme.background
+        self.setStyleSheet(f"background-color: rgb({Theme.window_background.red()}, {Theme.window_background.green()}, {Theme.window_background.blue()});")
 
         self.central_widget = QWidget()
         self.setCentralWidget(self.central_widget)
 
-        layout = QVBoxLayout()
+        layout = QGridLayout()
         self.central_widget.setLayout(layout)
 
-        self.blinking_grid = BlinkingLightGrid(rows=6, cols=24)
+        layout.setColumnStretch(0, 1)
+        layout.setColumnStretch(1, 1)
+        layout.setColumnStretch(2, 1)
+
+        # Add widgets to the layout
+        self.graph1 = LineGraphWidget("engine_temp", label="Engine Temp", dimensions=(400, 150))
+        layout.addWidget(self.graph1, 0, 0, 1, 2)  # row 0, column 0, span 1 row, 2 columns
+
+        self.graph2 = LineGraphWidget("fusion_core_output", label="Fusion Output", time_scale=0.2, dimensions=(400, 150))
+        layout.addWidget(self.graph2, 1, 0, 1, 2)  # row 1, column 0, span 1 row, 2 columns
+
         self.terminal_log = TerminalLog()
-        self.graph1 = LineGraphWidget("engine_temp", label="Engine Temp")
-        self.graph2 = LineGraphWidget("fusion_core_output", label="Fusion Output")
+        layout.addWidget(self.terminal_log, 2, 2)  # row 2, column 2
+
+        self.large_text1 = LargeTextWidget("engine_temp", label="Engine Temp", font_size=48)
+        layout.addWidget(self.large_text1, 0, 2)  # row 0, column 2
+
+        self.large_text2 = LargeTextWidget("fusion_core_output", label="Fusion Output", font_size=48)
+        layout.addWidget(self.large_text2, 1, 2)  # row 1, column 2
+
+        self.perlin_grid = PerlinLightGrid(rows=10, cols=30, time_interval=100)
+        layout.addWidget(self.perlin_grid, 2, 0, 1, 2)  # row 2, column 0, span 1 row, 2 columns
+
+        self.blinking_grid = BlinkingLightGrid(rows=5, cols=8, blink_interval=1500)
+        layout.addWidget(self.blinking_grid, 3, 0)  # row 3, column 0
         
-        layout.addWidget(self.graph1)
-        layout.addWidget(self.graph2)
-        layout.addWidget(self.blinking_grid)
-        layout.addWidget(self.terminal_log)
+        self.circular_gauge = CircularGaugeWidget("plasma_pressure", label="Plasma Pressure", dimensions=(200, 200))
+        layout.addWidget(self.circular_gauge, 3, 1)  # row 3, column 1
 
-
+        self.linear_gauge = LinearGaugeWidget("coolant_level", label="Coolant Level", dimensions=(200, 50))
+        layout.addWidget(self.linear_gauge, 3, 2)  # row 3, column 2
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

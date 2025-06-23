@@ -8,6 +8,7 @@ from widgets.large_text import LargeTextWidget
 from widgets.perlin_grid import PerlinLightGrid
 from widgets.circular_gauge import CircularGaugeWidget
 from widgets.linear_gauge import LinearGaugeWidget
+from widgets.vertical_gauge import VerticalGaugeWidget
 from theme import Theme  # Assuming you have a theme module for colors
 
 
@@ -28,6 +29,7 @@ class MainWindow(QMainWindow):
         layout.setColumnStretch(0, 1)
         layout.setColumnStretch(1, 1)
         layout.setColumnStretch(2, 1)
+        layout.setColumnStretch(3, 1)
 
         # Add widgets to the layout
         self.graph1 = LineGraphWidget("engine_temp", label="Engine Temp", dimensions=(400, 150))
@@ -37,7 +39,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.graph2, 1, 0, 1, 2)  # row 1, column 0, span 1 row, 2 columns
 
         self.terminal_log = TerminalLog()
-        layout.addWidget(self.terminal_log, 2, 2)  # row 2, column 2
+        layout.addWidget(self.terminal_log, 2, 2, 1, 2)  # row 2, column 2, span 1 row, 2 columns
 
         self.large_text1 = LargeTextWidget("engine_temp", label="Engine Temp", font_size=48)
         layout.addWidget(self.large_text1, 0, 2)  # row 0, column 2
@@ -56,6 +58,15 @@ class MainWindow(QMainWindow):
 
         self.linear_gauge = LinearGaugeWidget("coolant_level", label="Coolant Level", dimensions=(200, 50))
         layout.addWidget(self.linear_gauge, 3, 2)  # row 3, column 2
+        
+        self.vertical_gaugeA = VerticalGaugeWidget("fuel_cell_a", label="Fuel Cell A", dimensions=(50, 200))
+        layout.addWidget(self.vertical_gaugeA, 0, 3)  # row 0, column 3
+
+        self.vertical_gaugeB = VerticalGaugeWidget("fuel_cell_b", label="Fuel Cell B", dimensions=(50, 200))
+        layout.addWidget(self.vertical_gaugeB, 1, 3)  # row 1, column 3
+
+        self.vertical_gaugeC = VerticalGaugeWidget("thruster_temp", label="Thruster Temp", dimensions=(50, 200))
+        layout.addWidget(self.vertical_gaugeC, 3, 3)  # row 3, column 3
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

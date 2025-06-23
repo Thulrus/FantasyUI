@@ -56,7 +56,7 @@ class CircularGaugeWidget(QWidget):
         painter.setPen(pen_val)
         # Start at 180 deg, span 270 deg (like a gauge)
         start_angle = 180  # Start at 12 o'clock
-        span_angle = 270 * norm
+        span_angle = 360 * norm
         painter.drawArc(
             QRectF(center_x - radius, center_y - radius, 2 * radius, 2 * radius),
             int((90 - start_angle - span_angle) * 16),  # PyQt uses 1/16 deg, 0 deg is 3 o'clock

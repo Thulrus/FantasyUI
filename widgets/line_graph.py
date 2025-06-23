@@ -16,6 +16,9 @@ class LineGraphWidget(QWidget):
         self.timestamps = []  # Store timestamps for each data point
         self.time_scale = time_scale
         self.dimensions = dimensions
+        core_value = core.values[data_source_key]
+        self.y_min = core_value.min_val
+        self.y_max = core_value.max_val
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)
@@ -78,16 +81,16 @@ class LineGraphWidget(QWidget):
         if not points:
             return
 
-        y_values = [v for _, v in points]
-        y_max = max(y_values) + 1
-        y_min = min(y_values) - 1
-        y_range = y_max - y_min
+        # Use fixed range instead of auto-scaling
+        y_range = self.y_max - self.y_min
 
         t0 = now - time_window
         path = []
         for t, value in points:
             x = padding + ((t - t0) / time_window) * w
-            y = padding + h - ((value - y_min) / y_range) * h
+            # Clamp value to the specified range
+            clamped_value = max(self.y_min, min(self.y_max, value))
+            y = padding + h - ((clamped_value - self.y_min) / y_range) * h
             path.append((x, y))
 
         for i in range(1, len(path)):

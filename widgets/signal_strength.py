@@ -65,7 +65,6 @@ class SignalStrengthWidget(QWidget):
         value = core.get(self.data_source_key)
         norm = (value - self.min_val) / (self.max_val - self.min_val)
         norm = max(0.0, min(1.0, norm))
-        print(f"Signal value: {value}, normalized: {norm:.2f}")
         # Calculate center and radius for circular display
         center_x = w // 2
         center_y = display_start_y + display_area_height // 2
@@ -141,90 +140,88 @@ class SignalStrengthWidget(QWidget):
 
     def draw_signal_indicator(self, painter, center_x, center_y, radius, norm):
         """Draw signal strength indicators on the perimeter"""
-        # Draw signal strength dots around the perimeter
+        # Draw signal strength bars radiating outward from each frequency line
         for i in range(self.frequency_bands):
             angle = i * 360 / self.frequency_bands
             angle_rad = math.radians(angle)
             
-            # Simulate signal strength at this frequency
-            # Stronger signal near the sweep position
+            # Calculate signal strength at this frequency based on sweep position
+            # Make signal stronger when sweep is nearby (same direction)
             angle_diff = abs(angle - self.sweep_angle)
             if angle_diff > 180:
                 angle_diff = 360 - angle_diff
             
-            signal_strength = norm * (1 - angle_diff / 180) * 0.8 + norm * 0.2
+            # Fix: Signal should appear WHERE the sweep is, not opposite
+            proximity_factor = 1 - (angle_diff / 45)  # Narrower sweep effect (was 90)
+            proximity_factor = max(0, proximity_factor)
+            
+            # Base signal strength with sweep enhancement
+            signal_strength = norm * 0.2 + norm * proximity_factor * 0.8  # More sweep influence
             signal_strength = max(0, min(1, signal_strength))
             
-            if signal_strength > 0.1:
-                dot_x = center_x + math.cos(angle_rad) * radius * 1.1
-                dot_y = center_y + math.sin(angle_rad) * radius * 1.1
+            if signal_strength > 0.05:  # Lower threshold for visibility
+                # Make bars much bigger and more prominent
+                inner_radius = radius * 0.7  # Start closer to center
+                outer_radius = radius * (0.7 + 0.5 * signal_strength)  # Extend further out
                 
-                # Color based on signal strength - create copies
+                # Calculate positions
+                inner_x = center_x + math.cos(angle_rad) * inner_radius
+                inner_y = center_y + math.sin(angle_rad) * inner_radius
+                outer_x = center_x + math.cos(angle_rad) * outer_radius
+                outer_y = center_y + math.sin(angle_rad) * outer_radius
+                
+                # Color based on signal strength
                 if signal_strength > 0.7:
-                    color = QColor(Theme.danger)
-                elif signal_strength > 0.4:
-                    color = QColor(Theme.warning)
-                else:
                     color = QColor(Theme.accent)
+                elif signal_strength > 0.4:
+                    color = QColor(Theme.accent).darker(120)
+                else:
+                    color = QColor(Theme.accent).darker(160)
                 
                 # Add pulse effect for strong signals
                 pulse_factor = 1.0
                 if signal_strength > 0.6:
                     pulse_factor = 1.0 + 0.3 * math.sin(self.pulse_phase) * signal_strength
                 
-                dot_size = 4 * signal_strength * pulse_factor
-                painter.setBrush(QBrush(color))
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawEllipse(QRectF(dot_x - dot_size/2, dot_y - dot_size/2,
-                                         dot_size, dot_size))
+                # Make lines much thicker
+                line_width = max(3, int(8 * signal_strength * pulse_factor))  # Much thicker
+                
+                # Draw the signal bar
+                painter.setPen(QPen(color, line_width, Qt.PenStyle.SolidLine))
+                painter.drawLine(QPointF(inner_x, inner_y), QPointF(outer_x, outer_y))
+                
+                # Add larger dots at the tips for strong signals
+                if signal_strength > 0.3:  # Lower threshold for dots
+                    dot_size = 6 * signal_strength * pulse_factor  # Much bigger dots
+                    painter.setBrush(QBrush(color))
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.drawEllipse(QRectF(outer_x - dot_size/2, outer_y - dot_size/2,
+                                                dot_size, dot_size))
 
     def draw_central_display(self, painter, center_x, center_y, radius, norm):
-        """Draw the central signal strength display"""
-        # Draw central circle background
-        painter.setPen(QPen(Theme.foreground.darker(130), 2))
-        painter.setBrush(QBrush(Theme.background.lighter(110)))
-        painter.drawEllipse(QRectF(center_x - radius, center_y - radius,
-                                 radius * 2, radius * 2))
-        
-        # Draw signal strength percentage
-        signal_percent = f"{int(norm * 100)}%"
-        
-        # Color based on signal strength - create copies
-        if norm > 0.7:
-            text_color = QColor(Theme.accent)
-        elif norm > 0.4:
-            text_color = QColor(Theme.accent).darker(120)
-        else:
-            text_color = QColor(Theme.accent).darker(160)
-            
+        """Draw the central display showing the current value and units."""
+        # Draw central circle
+        painter.setBrush(QBrush(Theme.background.lighter(120)))
+        painter.setPen(QPen(Theme.accent, 2))
+        painter.drawEllipse(QRectF(center_x - radius, center_y - radius, radius * 2, radius * 2))
+
+        # Draw value text
+        value = core.get(self.data_source_key)
+        painter.setPen(QPen(Theme.foreground))
         font = QFont()
-        font.setPointSize(14)
+        font.setPointSize(13)
         font.setBold(True)
         painter.setFont(font)
-        
-        # Add glow effect for strong signals
-        if norm > 0.7:
-            glow_color = QColor(Theme.accent)
-            glow_color.setAlpha(50)
-            painter.setPen(QPen(glow_color, 4))
-            painter.drawText(
-                QRectF(center_x - radius * 0.8, center_y - 10, radius * 1.6, 20),
-                Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
-                signal_percent)
-        
-        # Main text
-        painter.setPen(QPen(text_color))
         painter.drawText(
-            QRectF(center_x - radius * 0.8, center_y - 10, radius * 1.6, 20),
+            QRectF(center_x - radius, center_y - 18, radius * 2, 24),
             Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
-            signal_percent)
-        
-        # Draw "SIGNAL" label below percentage
-        font.setPointSize(8)
+            f"{value:.1f}")
+
+        # Draw units text
+        font.setPointSize(9)
         font.setBold(False)
         painter.setFont(font)
-        painter.setPen(QPen(Theme.foreground.darker(120)))
         painter.drawText(
-            QRectF(center_x - radius * 0.8, center_y + 5, radius * 1.6, 15),
+            QRectF(center_x - radius, center_y + 4, radius * 2, 18),
             Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
-            "SIGNAL")
+            self.units)

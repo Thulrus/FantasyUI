@@ -39,9 +39,10 @@ class Target:
         self.threat_level = random.randint(0, 100)  # Random threat level
 
     def generate_label(self):
-        """Generate a random 5-character alphanumeric label"""
-        chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-        return ''.join(random.choice(chars) for _ in range(5))
+        """Generate a random alphanumeric label between 3 and 5 characters"""
+        chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+        length = random.randint(3, 5)
+        return ''.join(random.choice(chars) for _ in range(length))
 
     def get_threat_color(self):
         """Return the appropriate background color based on threat level"""
@@ -84,7 +85,7 @@ class RadarMapWidget(QWidget):
         self.targets = [Target() for _ in range(12)]
         self.shadow_blips = []  # List to store shadow blips
         self.map_res = resolution
-        self.terrain_noise_scale = 3.0
+        self.terrain_noise_scale = 2.0
         self.terrain_seed = random.randint(0, 10000)  # Random seed for terrain
         
         # Movement/scrolling variables

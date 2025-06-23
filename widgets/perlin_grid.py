@@ -14,7 +14,7 @@ class PerlinLightGrid(QWidget):
         self.rows = rows
         self.cols = cols
         self.time_interval = time_interval
-        self.lights = [[Theme.light_off for _ in range(cols)] for _ in range(rows)]
+        self.lights = [[Theme.dull for _ in range(cols)] for _ in range(rows)]
         self.noise_seed = random.randint(0, 10000)
         self.noise_time = 0.0
 
@@ -40,13 +40,13 @@ class PerlinLightGrid(QWidget):
                 # Normalize n from [-1, 1] to [0, 1]
                 n = (n + 1) / 2
                 if n < 0.6:
-                    self.lights[r][c] = Theme.light_off
+                    self.lights[r][c] = Theme.dull
                 elif n < 0.7:
-                    self.lights[r][c] = Theme.light_on
+                    self.lights[r][c] = Theme.foreground
                 elif n < 0.8:
-                    self.lights[r][c] = Theme.light_warning
+                    self.lights[r][c] = Theme.warning
                 else:
-                    self.lights[r][c] = Theme.light_alert
+                    self.lights[r][c] = Theme.danger
         self.update()
 
     def paintEvent(self, event):

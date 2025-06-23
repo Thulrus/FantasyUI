@@ -9,6 +9,7 @@ from widgets.perlin_grid import PerlinLightGrid
 from widgets.circular_gauge import CircularGaugeWidget
 from widgets.linear_gauge import LinearGaugeWidget
 from widgets.vertical_gauge import VerticalGaugeWidget
+from widgets.radar_map import RadarMapWidget
 from theme import Theme  # Assuming you have a theme module for colors
 
 
@@ -30,6 +31,13 @@ class MainWindow(QMainWindow):
         layout.setColumnStretch(1, 1)
         layout.setColumnStretch(2, 1)
         layout.setColumnStretch(3, 1)
+        layout.setColumnStretch(4, 1)
+        layout.setColumnStretch(5, 1)
+        layout.setRowStretch(0, 1)
+        layout.setRowStretch(1, 1)
+        layout.setRowStretch(2, 1)
+        layout.setRowStretch(3, 1)
+        
 
         # Add widgets to the layout
         self.graph1 = LineGraphWidget("engine_temp", label="Engine Temp", dimensions=(400, 150))
@@ -67,6 +75,9 @@ class MainWindow(QMainWindow):
 
         self.vertical_gaugeC = VerticalGaugeWidget("thruster_temp", label="Thruster Temp", dimensions=(50, 200))
         layout.addWidget(self.vertical_gaugeC, 3, 3)  # row 3, column 3
+        
+        self.radar_map = RadarMapWidget()
+        layout.addWidget(self.radar_map, 0, 4, 2, 2)  # row 0, column 4, span 2 rows, 2 columns
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

@@ -11,7 +11,7 @@ class BlinkingLightGrid(QWidget):
         super().__init__(parent)
         self.rows = rows
         self.cols = cols
-        self.lights = [[Theme.light_off for _ in range(cols)] for _ in range(rows)]
+        self.lights = [[Theme.dull for _ in range(cols)] for _ in range(rows)]
         self.blink_interval = blink_interval
         self.timer = QTimer()
         self.timer.timeout.connect(self.blink_lights)
@@ -24,13 +24,13 @@ class BlinkingLightGrid(QWidget):
             for c in range(self.cols):
                 roll = random.random()
                 if roll < 0.8:
-                    self.lights[r][c] = Theme.light_off
+                    self.lights[r][c] = Theme.dull
                 elif roll < 0.9:
-                    self.lights[r][c] = Theme.light_on
+                    self.lights[r][c] = Theme.foreground
                 elif roll < 0.95:
-                    self.lights[r][c] = Theme.light_warning
+                    self.lights[r][c] = Theme.warning
                 else:
-                    self.lights[r][c] = Theme.light_alert
+                    self.lights[r][c] = Theme.danger
         self.update()
 
     def paintEvent(self, event):

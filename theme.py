@@ -9,6 +9,7 @@ class Theme:
     # General Colors
     background = QColor(0, 70, 67)
     foreground = QColor(244, 241, 187)
+    
     accent = QColor(0, 150, 136)
     accent_darker = accent.darker(150)  # Darker version of the accent color
     accent_light = accent.lighter(150)  # Lighter version of the accent color

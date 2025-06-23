@@ -66,8 +66,8 @@ TERMINAL_MESSAGES = [
 ]
 
 class TerminalLog(QWidget):
-    def __init__(self, parent=None):
-        super().__init__(parent)
+    def __init__(self):
+        super().__init__()
 
         self.terminal = QTextEdit(self)
         self.terminal.setReadOnly(True)

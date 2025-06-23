@@ -7,11 +7,11 @@ from core import core
 from theme import Theme
 
 class CircularGaugeWidget(QWidget):
-    def __init__(self, data_source_key: str, label: str | None = None, parent=None, dimensions=(200, 200)):
-        super().__init__(parent)
+    def __init__(self, data_source_key: str):
+        super().__init__()
         self.data_source_key = data_source_key
-        self.label = label or data_source_key
-        self.dimensions = dimensions
+        core_value = core.values[data_source_key]
+        self.label = core_value.name
 
         # Get min/max from core
         core_value = core.values[data_source_key]
@@ -22,8 +22,6 @@ class CircularGaugeWidget(QWidget):
         self.timer = QTimer()
         self.timer.timeout.connect(self.update)
         self.timer.start(50)
-
-        self.setMinimumSize(*dimensions)
 
     def paintEvent(self, event):
         painter = QPainter(self)

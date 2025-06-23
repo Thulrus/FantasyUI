@@ -9,14 +9,11 @@ from theme import Theme
 class LinearGaugeWidget(QWidget):
 
     def __init__(self,
-                 data_source_key: str,
-                 label: str | None = None,
-                 parent=None,
-                 dimensions=(300, 60)):
-        super().__init__(parent)
+                 data_source_key: str):
+        super().__init__()
         self.data_source_key = data_source_key
-        self.label = label or data_source_key
-        self.dimensions = dimensions
+        core_value = core.values[data_source_key]
+        self.label = core_value.name
 
         # Get min/max from core
         core_value = core.values[data_source_key]
@@ -28,7 +25,6 @@ class LinearGaugeWidget(QWidget):
         self.timer.timeout.connect(self.update)
         self.timer.start(50)
 
-        self.setMinimumSize(*dimensions)
 
     def paintEvent(self, event):
         painter = QPainter(self)

@@ -9,8 +9,8 @@ from noise import pnoise3  # Perlin noise
 from theme import Theme
 
 class PerlinLightGrid(QWidget):
-    def __init__(self, rows=5, cols=10, time_interval=500, parent=None):
-        super().__init__(parent)
+    def __init__(self, rows=5, cols=10, time_interval=500):
+        super().__init__()
         self.rows = rows
         self.cols = cols
         self.time_interval = time_interval

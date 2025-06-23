@@ -6,10 +6,11 @@ from core import core
 from theme import Theme
 
 class LargeTextWidget(QWidget):
-    def __init__(self, data_source_key: str, label: str | None = None, font_size=48, parent=None):
-        super().__init__(parent)
+    def __init__(self, data_source_key: str, font_size=48):
+        super().__init__()
         self.data_source_key = data_source_key
-        self.label = label or data_source_key
+        core_value = core.values[data_source_key]
+        self.label = core_value.name
         self.font_size = font_size
 
         self.timer = QTimer()

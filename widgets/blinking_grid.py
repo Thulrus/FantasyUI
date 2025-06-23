@@ -7,8 +7,8 @@ import random
 from theme import Theme
 
 class BlinkingLightGrid(QWidget):
-    def __init__(self, rows=5, cols=10, blink_interval=500, parent=None):
-        super().__init__(parent)
+    def __init__(self, rows=5, cols=10, blink_interval=500):
+        super().__init__()
         self.rows = rows
         self.cols = cols
         self.lights = [[Theme.dull for _ in range(cols)] for _ in range(rows)]

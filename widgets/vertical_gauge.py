@@ -8,20 +8,14 @@ from theme import Theme
 
 class VerticalGaugeWidget(QWidget):
 
-    def __init__(self,
-                 data_source_key: str,
-                 label: str | None = None,
-                 parent=None,
-                 dimensions=(80, 300),
-                 segments=10):
-        super().__init__(parent)
+    def __init__(self, data_source_key: str, segments=10):
+        super().__init__()
         self.data_source_key = data_source_key
-        self.label = label or data_source_key
-        self.dimensions = dimensions
         self.segments = segments
 
         # Get min/max from core
         core_value = core.values[data_source_key]
+        self.label = core_value.name
         self.min_val = core_value.min_val
         self.max_val = core_value.max_val
         self.units = core_value.units
@@ -29,8 +23,6 @@ class VerticalGaugeWidget(QWidget):
         self.timer = QTimer()
         self.timer.timeout.connect(self.update)
         self.timer.start(50)
-
-        self.setMinimumSize(*dimensions)
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -41,7 +33,7 @@ class VerticalGaugeWidget(QWidget):
         h = self.height()
         margin = 10
         bar_width = w // 3
-        
+
         # Reserve space for label and value text
         label_height = 25
         value_height = 25
@@ -58,7 +50,7 @@ class VerticalGaugeWidget(QWidget):
         segment_height = gauge_height / self.segments
         segment_gap = 2
         actual_segment_height = segment_height - segment_gap
-        
+
         # Calculate how many segments to fill
         filled_segments = int(norm * self.segments)
         partial_fill = (norm * self.segments) - filled_segments
@@ -68,7 +60,7 @@ class VerticalGaugeWidget(QWidget):
             # Calculate segment position (bottom to top)
             segment_y = gauge_end_y - (i + 1) * segment_height
             segment_rect = QRectF(w // 2 - bar_width // 2, segment_y,
-                                bar_width, actual_segment_height)
+                                  bar_width, actual_segment_height)
 
             # Determine segment color
             if i < filled_segments:
@@ -78,7 +70,8 @@ class VerticalGaugeWidget(QWidget):
             elif i == filled_segments and partial_fill > 0:
                 # Partially filled segment
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(Theme.accent.darker(int(150 * (1 - partial_fill))))
+                painter.setBrush(
+                    Theme.accent.darker(int(150 * (1 - partial_fill))))
             else:
                 # Empty segment
                 painter.setPen(QPen(Theme.foreground.darker(150), 1))
@@ -104,8 +97,9 @@ class VerticalGaugeWidget(QWidget):
         value_str = f"{value}"
         if self.units:
             value_str += f" {self.units}"
-        
+
         painter.drawText(
-            QRectF(margin, h - margin - value_height, w - 2 * margin, value_height),
+            QRectF(margin, h - margin - value_height, w - 2 * margin,
+                   value_height),
             Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
             value_str)

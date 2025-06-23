@@ -7,18 +7,19 @@ from core import core
 from theme import Theme
 
 class LineGraphWidget(QWidget):
-    def __init__(self, data_source_key: str, label: str | None = None, max_points=200, time_scale=1.0, dimensions=(800, 200), parent=None):
-        super().__init__(parent)
+    def __init__(self, data_source_key: str, max_points=200, time_scale=1.0):
+        super().__init__()
         self.data_source_key = data_source_key
-        self.label = label or data_source_key
         self.max_points = max_points
         self.data = []
         self.timestamps = []  # Store timestamps for each data point
         self.time_scale = time_scale
-        self.dimensions = dimensions
         core_value = core.values[data_source_key]
         self.y_min = core_value.min_val
         self.y_max = core_value.max_val
+        
+        core_value = core.values[data_source_key]
+        self.label = core_value.name
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.update_data)

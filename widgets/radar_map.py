@@ -170,15 +170,9 @@ class RadarMapWidget(QWidget):
                     x_step = 2.0 / self.map_res
                     y_step = 2.0 / self.map_res
                     
-                    n_current = pnoise2(terrain_x * self.terrain_noise_scale, 
-                                       terrain_y * self.terrain_noise_scale, 
-                                       base=self.terrain_seed)
-                    n_right = pnoise2((terrain_x + x_step) * self.terrain_noise_scale, 
-                                     terrain_y * self.terrain_noise_scale, 
-                                     base=self.terrain_seed)
-                    n_down = pnoise2(terrain_x * self.terrain_noise_scale, 
-                                    (terrain_y + y_step) * self.terrain_noise_scale, 
-                                    base=self.terrain_seed)
+                    n_current = self.get_terrain_height(terrain_x, terrain_y)
+                    n_right = self.get_terrain_height(terrain_x + x_step, terrain_y)
+                    n_down = self.get_terrain_height(terrain_x, terrain_y + y_step)
                     
                     # Check if a contour line crosses through this cell
                     for level in contour_levels:
@@ -291,3 +285,21 @@ class RadarMapWidget(QWidget):
         for radius_factor in [0.25, 0.5, 0.75, 1.0, 1.25]:
             grid_radius = r * radius_factor
             painter.drawEllipse(QPointF(cx, cy), grid_radius, grid_radius)
+
+    def get_terrain_height(self, x, y):
+        """Get terrain height using multiple octaves for guaranteed variety"""
+        height = 0.0
+        amplitude = 1.0
+        frequency = self.terrain_noise_scale
+        
+        # Use 3 octaves of noise
+        for octave in range(3):
+            height += amplitude * pnoise2(
+                x * frequency, 
+                y * frequency, 
+                base=self.terrain_seed + octave * 1000
+            )
+            amplitude *= 0.5
+            frequency *= 2.0
+        
+        return height

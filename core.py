@@ -47,7 +47,7 @@ class Core:
             "fuel_cell_b": CoreValue("Fuel Cell B Charge", 0, 100, min_variety=30, max_variety=70, units="%", freq=0.025, noise_scale=0.5, digits=1),
             "thruster_temp": CoreValue("Thruster Temp", 250, 800, min_variety=300, max_variety=700, units="K", freq=0.12, noise_scale=0.5, digits=1),
             "reactor_status": CoreValue("Reactor Status", 0, 1, min_variety=0, max_variety=1, units="", freq=0.005, digits=0),
-            "signal_strength": CoreValue("Signal Strength", 0, 100, min_variety=30, max_variety=70, units="%", freq=0.02, noise_scale=0.5, digits=1),
+            "signal_strength": CoreValue("Signal Strength", 0, 100, min_variety=10, max_variety=90, units="%", freq=0.1, noise_scale=0.5, digits=1),
         }
 
     def get(self, key):

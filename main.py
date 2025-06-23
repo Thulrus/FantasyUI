@@ -80,6 +80,9 @@ class MainWindow(QMainWindow):
         self.radar_map = RadarMapWidget()
         layout.addWidget(self.radar_map, 0, 4, 2, 2)  # row 0, column 4, span 2 rows, 2 columns
         
+        self.signal_strength_widget = SignalStrengthWidget("signal_strength")
+        layout.addWidget(self.signal_strength_widget, 2, 4, 2, 2)  # row 2, column 4, span 2 rows, 2 columns
+        
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

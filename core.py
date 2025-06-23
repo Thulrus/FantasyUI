@@ -42,7 +42,7 @@ class Core:
             "engine_temp": CoreValue("Engine Temperature", 300, 1100, min_variety=900, max_variety=1000, units="K", freq=0.1, noise_scale=0.5, digits=1),
             "fusion_core_output": CoreValue("Fusion Core Output", 20, 150, min_variety=110, max_variety=140, units="MW", freq=0.05, noise_scale=0.5, digits=1),
             "plasma_pressure": CoreValue("Plasma Pressure", 50, 300, min_variety=100, max_variety=200, units="kPa", freq=0.15, noise_scale=0.5, digits=1),
-            "coolant_level": CoreValue("Coolant Level", 0, 100, min_variety=20, max_variety=80, units="%", freq=0.03, noise_scale=0.5, digits=1),
+            "coolant_flow": CoreValue("Coolant Flow", 0, 100, min_variety=20, max_variety=80, units="%", freq=0.03, noise_scale=0.5, digits=1),
             "fuel_cell_a": CoreValue("Fuel Cell A Charge", 0, 100, min_variety=30, max_variety=70, units="%", freq=0.02, noise_scale=0.5, digits=1),
             "fuel_cell_b": CoreValue("Fuel Cell B Charge", 0, 100, min_variety=30, max_variety=70, units="%", freq=0.025, noise_scale=0.5, digits=1),
             "thruster_temp": CoreValue("Thruster Temp", 250, 800, min_variety=300, max_variety=700, units="K", freq=0.12, noise_scale=0.5, digits=1),

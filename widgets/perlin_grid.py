@@ -55,16 +55,21 @@ class PerlinLightGrid(QWidget):
 
         w = self.width()
         h = self.height()
-
-        light_w = w / self.cols
-        light_h = h / self.rows
+        
+        # Add padding
+        padding = 4
+        usable_w = w - (padding)
+        usable_h = h - (padding)
+        
+        light_w = usable_w / self.cols
+        light_h = usable_h / self.rows
 
         for r in range(self.rows):
             for c in range(self.cols):
                 color = self.lights[r][c]
                 rect = QRect(
-                    int(c * light_w),
-                    int(r * light_h),
+                    int(padding + c * light_w),
+                    int(padding + r * light_h),
                     int(light_w - 4),
                     int(light_h - 4)
                 )

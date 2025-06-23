@@ -44,10 +44,13 @@ class LineGraphWidget(QWidget):
         painter = QPainter(self)
         painter.fillRect(self.rect(), Theme.background)
 
-        padding = 8  # Slightly more padding for clarity
+        left_padding = 8   # Small padding on left
+        right_padding = 50 # More padding on right for labels
+        top_padding = 8
+        bottom_padding = 8
 
-        w = self.width() - 2 * padding
-        h = self.height() - 2 * padding
+        w = self.width() - left_padding - right_padding
+        h = self.height() - top_padding - bottom_padding
 
         # Draw grid overlay
         grid_pen = QPen(QColor(120, 200, 255, 120), 1, Qt.PenStyle.DotLine)  # Brighter, more visible
@@ -56,13 +59,30 @@ class LineGraphWidget(QWidget):
 
         # Vertical grid lines
         for i in range(grid_lines + 1):
-            x = padding + int(i * w / grid_lines)
-            painter.drawLine(x, padding, x, padding + h)
+            x = left_padding + int(i * w / grid_lines)
+            painter.drawLine(x, top_padding, x, top_padding + h)
 
-        # Horizontal grid lines
+        # Horizontal grid lines with value labels
+        y_range = self.y_max - self.y_min
         for i in range(grid_lines + 1):
-            y = padding + int(i * h / grid_lines)
-            painter.drawLine(padding, y, padding + w, y)
+            y = top_padding + int(i * h / grid_lines)
+            painter.drawLine(left_padding, y, left_padding + w, y)
+            
+            # Calculate the value this grid line represents
+            # Note: y coordinates are inverted (0 is at top)
+            value_ratio = 1.0 - (i / grid_lines)  # Invert because top = max value
+            grid_value = self.y_min + (value_ratio * y_range)
+            
+            # Draw value label on the right side
+            label_font = QFont()
+            label_font.setPointSize(8)
+            painter.setFont(label_font)
+            painter.setPen(QPen(QColor(160, 160, 160), 1, Qt.PenStyle.DotLine))  # Subtle gray color
+
+            # Format the value nicely (adjust decimal places as needed)
+            label_text = f"{grid_value:.1f}"
+            # Position label to the right of the graph area
+            painter.drawText(left_padding + w + 8, y + 4, label_text)
 
         # Draw the line graph
         if not self.data:
@@ -87,10 +107,10 @@ class LineGraphWidget(QWidget):
         t0 = now - time_window
         path = []
         for t, value in points:
-            x = padding + ((t - t0) / time_window) * w
+            x = left_padding + ((t - t0) / time_window) * w
             # Clamp value to the specified range
             clamped_value = max(self.y_min, min(self.y_max, value))
-            y = padding + h - ((clamped_value - self.y_min) / y_range) * h
+            y = top_padding + h - ((clamped_value - self.y_min) / y_range) * h
             path.append((x, y))
 
         for i in range(1, len(path)):
@@ -104,4 +124,4 @@ class LineGraphWidget(QWidget):
         font.setPointSize(10)
         font.setBold(False)
         painter.setFont(font)
-        painter.drawText(padding + 4, padding + 16, f"{self.label}: {core.get_str(self.data_source_key)}")
+        painter.drawText(left_padding + 4, top_padding + 16, f"{self.label}: {core.get_str(self.data_source_key)}")

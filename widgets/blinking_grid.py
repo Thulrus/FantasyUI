@@ -22,15 +22,17 @@ class BlinkingLightGrid(QWidget):
     def blink_lights(self):
         for r in range(self.rows):
             for c in range(self.cols):
-                roll = random.random()
-                if roll < 0.8:
-                    self.lights[r][c] = Theme.dull
-                elif roll < 0.9:
-                    self.lights[r][c] = Theme.foreground
-                elif roll < 0.95:
-                    self.lights[r][c] = Theme.warning
-                else:
-                    self.lights[r][c] = Theme.danger
+                # Only change a light 20% of the time
+                if random.random() < 0.2:
+                    roll = random.random()
+                    if roll < 0.7:
+                        self.lights[r][c] = Theme.dull
+                    elif roll < 0.85:
+                        self.lights[r][c] = Theme.foreground
+                    elif roll < 0.95:
+                        self.lights[r][c] = Theme.warning
+                    else:
+                        self.lights[r][c] = Theme.danger
         self.update()
 
     def paintEvent(self, event):
@@ -39,16 +41,21 @@ class BlinkingLightGrid(QWidget):
 
         w = self.width()
         h = self.height()
+        
+        # Add padding
+        padding = 4
+        usable_w = w - (padding)
+        usable_h = h - (padding)
 
-        light_w = w / self.cols
-        light_h = h / self.rows
+        light_w = usable_w / self.cols
+        light_h = usable_h / self.rows
 
         for r in range(self.rows):
             for c in range(self.cols):
                 color = self.lights[r][c]
                 rect = QRect(
-                    int(c * light_w),
-                    int(r * light_h),
+                    int(padding + c * light_w),
+                    int(padding + r * light_h),
                     int(light_w - 4),
                     int(light_h - 4)
                 )

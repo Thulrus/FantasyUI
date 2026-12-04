@@ -105,6 +105,8 @@ Browsers won't load modules from `file://`, so serve the folder with any static 
 cd web && python3 -m http.server 8000
 ```
 
+(`npx serve web -l 8000` works too.)
+
 Then open http://localhost:8000.
 
 Every push to `main` is published to GitHub Pages by
@@ -124,7 +126,9 @@ web/
   js/stations.js        the eight station layouts
   js/sync.js            multi-window sync
 docs/screenshots/       images for this README
+.github/workflows/      GitHub Pages deploy
 ```
 
-The Python/PyQt6 files at the top level (`main.py`, `core.py`, `theme.py`, `widgets/`) are the
-original desktop version of FantasyUI. They are kept for reference.
+FantasyUI started as a Python/PyQt6 desktop app. That version is no longer maintained; it's
+still in the git history at commit
+[`cad46f7`](https://github.com/thulrus/FantasyUI/tree/cad46f7) if you want to look at it.

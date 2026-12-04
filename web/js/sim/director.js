@@ -8,6 +8,28 @@ const setCond = (st, c) => { if (st.cond !== c) { st.cond = c; } };
 const count = (st, label, sec) => { st.countdown = { label, at: st.t + sec }; };
 const slewTo = (st, h, p = st.att.cmdP) => { st.att.cmdH = wrapDeg(h); st.att.cmdP = p; st.att.slew = true; };
 const slewDone = st => !st.att.slew;
+// Cruise can be entered mid-scenario ("Return to cruise", red-alert stand-down): undo whatever the
+// interrupted scenario left set, or the ship stays in orbit / in the jump tunnel with nothing to end it.
+function settle(st) {
+  const n = st.nav, f = st.ftl;
+  if (n.mode !== 'cruise') {
+    const aborted = n.mode;
+    if (aborted !== 'jump') st.visited.includes(n.target) || st.visited.push(n.target); // don't re-approach an aborted survey target at once
+    n.mode = 'cruise'; n.burnDir = 1; n.speed = Math.max(n.speed, R.range(38, 62)); n.distKm = Math.max(n.distKm, R.range(0.6, 2.2) * AU);
+    st.eng.cmd = 0;
+    say(st, 'NAV', aborted === 'jump' ? 'jump aborted, field collapsed, holding in system' : `${aborted} aborted, resuming cruise`, 1);
+    if (aborted !== 'jump' && !st.env.planet) retarget(st);
+  }
+  if (f.state === 'spool') say(st, 'ENG', 'jump spool aborted, capacitors venting', 1);
+  if (f.state !== 'idle') { f.state = 'idle'; f.cap = Math.min(f.cap, 4); f.coh = 0; }
+  st.fx.warp = 0;
+}
+// next unsurveyed rocky world, or plot a jump out once the system is done
+function retarget(st) {
+  const left = system(st).planets.filter(p => !st.visited.includes(p.id) && p.type !== 'gas');
+  if (left.length) { st.nav.target = R.pick(left).id; st.nav.distKm = R.range(0.6, 2.2) * AU; say(st, 'NAV', `course set for ${pname(st)}`); }
+  else if (st.scn.id === 'cruise') { st.next = 'jump'; say(st, 'NAV', 'system survey complete, plotting jump'); }
+}
 const pname = st => planetLabel(system(st), getPlanet(system(st), st.nav.target));
 
 const AMBIENT = ['INIT_SEQ -> handshake complete', 'SYS_PWR -> nominal', 'VECTOR_LOCK -> engaged', 'SHLD_GRID -> phase alignment ok', 'DRONE_LNK -> sync in 22ms',
@@ -33,8 +55,9 @@ function microEvent(st) {
 
 export const SCENARIOS = {
   cruise: { name: 'Cruise', w: 0, steps: [
-    { d: () => R.range(60, 110), enter(st) { setCond(st, 'green'); st.mode = 'CRUISE'; st.countdown = null; st.shld.set = 20; st.env.storm = 0; st.env.nebula = 0; st.survey.active = false; },
-      tick(st, dt, s) { s.data.m = (s.data.m || 0) - dt; if (s.data.m <= 0) { s.data.m = R.range(2.5, 6); microEvent(st); } } },
+    { d: () => R.range(60, 110), enter(st) { setCond(st, 'green'); st.mode = 'CRUISE'; st.countdown = null; st.shld.set = 20; st.env.storm = 0; st.env.nebula = 0; st.survey.active = false; settle(st); },
+      tick(st, dt, s) { if (st.env.planet > 0) { st.env.planet = Math.max(0, st.env.planet - dt / 25); if (!st.env.planet) retarget(st); } // an aborted survey recedes astern
+        s.data.m = (s.data.m || 0) - dt; if (s.data.m <= 0) { s.data.m = R.range(2.5, 6); microEvent(st); } } },
   ] },
 
   burn: { name: 'Course correction', w: 3, ok: st => st.nav.mode === 'cruise', steps: [

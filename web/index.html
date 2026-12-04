@@ -4,671 +4,114 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FantasyUI</title>
+<meta name="description" content="A retro-futuristic starship console for your monitors. Open a window per screen, pick a station, go fullscreen.">
+<meta name="theme-color" content="#010603">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23010603'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%235cff93' stroke-width='2'/%3E%3Cpath d='M16 16 L26 9' stroke='%235cff93' stroke-width='2'/%3E%3Ccircle cx='11' cy='20' r='2' fill='%23d4ff5c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&family=Chakra+Petch:wght@400;600&family=Share+Tech+Mono&family=Space+Mono:wght@400;700&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&family=Chakra+Petch:wght@400;600&family=Share+Tech+Mono&family=Space+Mono:wght@400;700&family=Michroma&display=block" rel="stylesheet">
 <style>
-/*
-  VOICE   a ship's console, always on, never asking for attention
-  IDEA    the bridge itself: stations on separate monitors sharing one simulated ship
-  PICTURE the forward viewscreen and the sweeping radar
-  COLOUR  per theme: one phosphor ink on a near-black glass, warn + danger accents
-  LAYOUT  12x8 station grid under a status header, rendered to canvas, finished by a CRT shader
-*/
-html,body{margin:0;height:100%;background:#000;overflow:hidden}
+:root{--bg:#010603;--panel:#03100a;--ink:#5cff93;--dim:#1b5c35;--hi:#d2ffe0;--warn:#d4ff5c;--font:"VT323";--title:"VT323"}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:var(--ink)}
 body.idle{cursor:none}
 canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-#help{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;
-  font:15px/1 "Share Tech Mono",monospace;color:#d8f3ea;transition:opacity .6s;max-width:94vw;z-index:2}
-#help button{font:inherit;color:inherit;background:rgba(0,0,0,.72);border:1px solid rgba(216,243,234,.35);padding:12px 14px;min-height:44px;cursor:pointer}
-#help button:hover,#help button:focus-visible{border-color:#fff;outline:none}
-#help kbd{font:inherit;color:#fff;border:1px solid rgba(255,255,255,.55);padding:1px 5px;margin-right:6px}
-body.idle #help{opacity:0;pointer-events:none}
-@media (prefers-reduced-motion:reduce){#help{transition:none}}
+#boot{position:fixed;inset:0;display:grid;place-items:center;font:16px/1 ui-monospace,monospace;color:#5cff93;letter-spacing:.2em}
+#hint{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);font:14px/1 var(--font),ui-monospace,monospace;color:var(--hi);background:color-mix(in srgb,var(--bg) 82%,transparent);border:1px solid var(--dim);padding:12px 16px;cursor:pointer;transition:opacity .5s;z-index:2;white-space:nowrap;letter-spacing:.04em}
+#hint kbd{font:inherit;border:1px solid var(--dim);padding:1px 5px;margin:0 4px 0 10px;color:var(--ink)}
+#hint kbd:first-child{margin-left:0}
+body.idle #hint,body.menu-open #hint{opacity:0;pointer-events:none}
+#menu{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:3vh 3vw;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(6px) saturate(1.2);-webkit-backdrop-filter:blur(6px);overflow:auto}
+#menu[hidden]{display:none}
+.mc{width:min(1180px,100%);max-height:100%;overflow:auto;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--dim);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent),0 0 80px color-mix(in srgb,var(--ink) 18%,transparent);padding:clamp(18px,3vw,40px);font:15px/1.45 var(--font),ui-monospace,monospace;color:var(--ink)}
+.mc h1{font:400 clamp(34px,5.4vw,64px)/1 var(--title),ui-monospace,monospace;margin:0;color:var(--hi);letter-spacing:.08em;text-shadow:0 0 18px color-mix(in srgb,var(--ink) 60%,transparent)}
+.mc .tag{margin:.6em 0 0;opacity:.75;max-width:64ch}
+.mc h2{font:400 13px/1 var(--title),ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--hi);margin:28px 0 12px;display:flex;align-items:center;gap:12px}
+.mc h2::after{content:"";flex:1;height:1px;background:var(--dim)}
+.mc button{font:inherit;color:inherit;background:transparent;border:1px solid var(--dim);cursor:pointer;min-height:44px;padding:8px 14px;text-align:left}
+.mc button:hover,.mc button:focus-visible{border-color:var(--ink);outline:none;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.mc button.on{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 16%,transparent);color:var(--hi)}
+#stations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.st{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;padding:12px 14px!important}
+.st b{font-weight:400;color:var(--warn);font-size:1.1em}
+.st span{font-size:1.15em;color:var(--hi);text-transform:uppercase;letter-spacing:.06em}
+.st small{grid-column:1/-1;opacity:.7;font-size:.86em;line-height:1.35}
+#themes{display:flex;flex-wrap:wrap;gap:10px}
+.th{display:flex;align-items:center;gap:10px}
+.th i{display:flex;gap:3px;padding:5px;border:1px solid}
+.th em{display:block;width:10px;height:18px}
+.th span{font-size:1em;text-transform:uppercase;letter-spacing:.06em}
+#themeBlurb{margin:.8em 0 0;opacity:.7}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 24px}
+.opt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.opt label{min-width:7.5em;opacity:.8;text-transform:uppercase;font-size:.86em;letter-spacing:.08em}
+.seg{display:flex}.seg button{margin-left:-1px}
+input#shipName{font:inherit;font-size:16px;color:var(--hi);background:transparent;border:1px solid var(--dim);padding:10px 12px;min-height:44px;box-sizing:border-box;width:14em}
+input#shipName:focus{outline:none;border-color:var(--ink)}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px;align-items:center}
+.go .big{font-size:1.15em;padding:12px 22px;color:var(--bg);background:var(--ink);border-color:var(--ink);text-transform:uppercase;letter-spacing:.12em}
+.go .big:hover,.go .big:focus-visible{background:var(--hi);color:var(--bg)}
+#role{opacity:.65;margin-left:auto;font-size:.9em}
+.keys{margin-top:22px;opacity:.6;font-size:.86em;line-height:1.8}
+.keys kbd{font:inherit;border:1px solid var(--dim);padding:0 5px;margin-right:4px}
+.cmd{text-transform:uppercase;letter-spacing:.06em}
+.cmd.red{border-color:color-mix(in srgb,var(--warn) 70%,transparent)}
+.foot{margin-top:18px;font-size:.8em;opacity:.45}
+.foot a{color:inherit}
+@media(max-width:900px){#stations{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#stations{grid-template-columns:1fr}.mc{font-size:14px}#role{margin-left:0}}
+@media (prefers-reduced-motion:reduce){#hint{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="gl"></canvas>
-<div id="help" role="toolbar" aria-label="Display controls">
-  <button id="bTheme"><kbd>T</kbd><span>Theme</span></button>
-  <button id="bStation"><kbd>S</kbd><span>Station</span></button>
-  <button id="bAlert"><kbd>A</kbd>Red alert</button>
-  <button id="bFull"><kbd>F</kbd>Fullscreen</button>
+<div id="boot">WARMING UP REACTOR…</div>
+<canvas id="gl" aria-label="Starship console display"></canvas>
+<button id="hint" type="button"><kbd>Esc</kbd>menu<kbd>S</kbd>station<kbd>T</kbd>theme<kbd>F</kbd>fullscreen</button>
+
+<div id="menu" hidden>
+  <div class="mc" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <h1 id="mt">FantasyUI</h1>
+    <p class="tag">A starship console for your monitors. Open one window per screen, give each a station, go fullscreen. Every window shows the same ship.</p>
+
+    <h2>Station</h2>
+    <div id="stations"></div>
+
+    <h2>Theme</h2>
+    <div id="themes"></div>
+    <p id="themeBlurb"></p>
+
+    <h2>Ship's director</h2>
+    <div class="row">
+      <button class="cmd red" data-cmd="alert">Red alert</button>
+      <button class="cmd" data-cmd="contact">Unknown contact</button>
+      <button class="cmd" data-cmd="burn">Course correction</button>
+      <button class="cmd" data-cmd="survey">Planetary survey</button>
+      <button class="cmd" data-cmd="storm">Ion storm</button>
+      <button class="cmd" data-cmd="fault">Coolant fault</button>
+      <button class="cmd" data-cmd="jump">FTL jump</button>
+      <button class="cmd" data-cmd="cruise">Return to cruise</button>
+    </div>
+
+    <h2>Options</h2>
+    <div class="opts">
+      <div class="opt"><label>Effects</label><div class="seg" id="q"></div></div>
+      <div class="opt"><label>Sound</label><button id="snd">Off</button></div>
+      <div class="opt"><label>Sync theme</label><button id="sync">On</button></div>
+      <div class="opt"><label for="shipName">Ship name</label><input id="shipName" maxlength="28" autocomplete="off" spellcheck="false"></div>
+    </div>
+
+    <div class="go">
+      <button class="big" id="goFull">Launch fullscreen</button>
+      <button id="go">Launch in window</button>
+      <button id="newWin">Open another window</button>
+      <span id="role"></span>
+    </div>
+    <div class="keys">
+      <kbd>1</kbd>–<kbd>8</kbd>station · <kbd>S</kbd>next station · <kbd>T</kbd>next theme · <kbd>F</kbd>fullscreen · <kbd>A</kbd>red alert · <kbd>J</kbd>jump · <kbd>M</kbd>sound · <kbd>Q</kbd>effects · <kbd>Esc</kbd>this menu
+    </div>
+    <p class="foot">Multi-monitor: drag each window to its screen, pick a station there, then fullscreen it. Windows in the same browser link up automatically; whichever one opened first runs the ship. Bookmark a window's address to come back to the same station and theme.</p>
+  </div>
 </div>
-<script>
-{
-/* ---------- math + deterministic noise ---------- */
-const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const sm = t => t * t * (3 - 2 * t);
-const hash = i => { i |= 0; i = Math.imul(i ^ (i >>> 16), 0x45d9f3b); i = Math.imul(i ^ (i >>> 16), 0x45d9f3b); i ^= i >>> 16; return (i >>> 0) / 4294967296; };
-const hash2 = (x, y, s) => hash(Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653));
-function n1(x, s = 0) { const i = Math.floor(x), f = x - i; return lerp(hash(i * 7 + s * 131071), hash((i + 1) * 7 + s * 131071), sm(f)) * 2 - 1; }
-const f1 = (x, s) => n1(x, s) * .62 + n1(x * 2.7, s + 1) * .28 + n1(x * 6.1, s + 2) * .1;
-function n2(x, y, s) {
-  const ix = Math.floor(x), iy = Math.floor(y), fx = sm(x - ix), fy = sm(y - iy);
-  return lerp(lerp(hash2(ix, iy, s), hash2(ix + 1, iy, s), fx), lerp(hash2(ix, iy + 1, s), hash2(ix + 1, iy + 1, s), fx), fy) * 2 - 1;
-}
-const f2 = (x, y, s) => n2(x, y, s) * .6 + n2(x * 2.1, y * 2.1, s + 9) * .3 + n2(x * 4.3, y * 4.3, s + 17) * .1;
-
-/* Every window computes the same ship from the wall clock, so separate monitors agree without a server. */
-const EPOCH = Date.UTC(2026, 0, 1) / 1000;
-const clock = () => Date.now() / 1000 - EPOCH;
-
-/* ---------- themes ---------- */
-const THEMES = [
-  { id: 'phosphor', name: 'Phosphor', font: 'VT323', fs: 1.32, chrome: 'box', panelA: 1,
-    c: { bg: '#010603', panel: '#03100a', ink: '#5cff93', dim: '#1b5c35', hi: '#d2ffe0', warn: '#d4ff5c', danger: '#f2fff5' },
-    fx: { curve: .11, scan: .6, bloom: 1.1, persist: .82, aberr: .5, grain: .07, flick: .04, vig: .85, glow: 1 } },
-  { id: 'amber', name: 'Amber', font: 'IBM Plex Mono', fs: 1, chrome: 'bracket', panelA: 1,
-    c: { bg: '#080400', panel: '#140a02', ink: '#ffb13d', dim: '#6b3f0b', hi: '#ffe6bf', warn: '#ffd66b', danger: '#fff3dc' },
-    fx: { curve: .07, scan: .45, bloom: .95, persist: .72, aberr: .4, grain: .06, flick: .03, vig: .8, glow: 1 } },
-  { id: 'noir', name: 'Neon noir', font: 'Chakra Petch', fs: 1, chrome: 'notch', panelA: .8, rain: true,
-    c: { bg: '#03050c', panel: '#0a1020', ink: '#62e4ff', dim: '#1d3a58', hi: '#eef9ff', warn: '#ffaa45', danger: '#ff2f82' },
-    fx: { curve: 0, scan: .14, bloom: 1.35, persist: .5, aberr: 1.6, grain: .09, flick: .01, vig: .6, glow: 1.4 } },
-  { id: 'vector', name: 'Vector', font: 'Share Tech Mono', fs: 1.05, chrome: 'line', panelA: 1,
-    c: { bg: '#000000', panel: '#000000', ink: '#d9e6ff', dim: '#2b3756', hi: '#ffffff', warn: '#8af3ff', danger: '#ff5b5b' },
-    fx: { curve: .02, scan: 0, bloom: 1.6, persist: .88, aberr: .3, grain: .03, flick: 0, vig: .6, glow: .8 } },
-  { id: 'origin', name: 'Origin', font: 'Space Mono', fs: .92, chrome: 'flat', panelA: 1,
-    c: { bg: '#0c1618', panel: '#00463f', ink: '#f4f1bb', dim: '#0f736a', hi: '#ffffff', warn: '#9bc1bc', danger: '#ed6a5a' },
-    fx: { curve: 0, scan: .1, bloom: .35, persist: .25, aberr: 0, grain: .025, flick: 0, vig: .45, glow: 1 } },
-];
-const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
-for (const t of THEMES) for (const k in t.c) t.c[k] = hex(t.c[k]);
-const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-
-/* ---------- simulation: coupled channels driven by a scenario director ---------- */
-const PLAN = [['CRUISE', 75], ['CONTACT', 35], ['ALERT', 28], ['CRUISE', 45], ['SURVEY', 70]];
-const CYCLE = PLAN.reduce((a, p) => a + p[1], 0);
-let alertUntil = 0;
-function phaseAt(t) {
-  if (t < alertUntil) return { name: 'ALERT', p: 1 - (alertUntil - t) / 40, id: 'manual' + alertUntil, start: alertUntil - 40 };
-  let m = ((t % CYCLE) + CYCLE) % CYCLE; const cyc = Math.floor(t / CYCLE);
-  for (let i = 0; i < PLAN.length; i++) {
-    if (m < PLAN[i][1]) return { name: PLAN[i][0], p: m / PLAN[i][1], id: cyc * 10 + i, start: t - m };
-    m -= PLAN[i][1];
-  }
-}
-const ph = (c, n, a, s) => ({ CRUISE: c, CONTACT: n, ALERT: a, SURVEY: s });
-const CH = {
-  reactor: { l: 'Reactor output', u: 'MW', d: 1, b: ph(118, 124, 148, 92), a: 5, f: .07, k: .4 },
-  core:    { l: 'Core temp', u: 'K', d: 0, b: ph(930, 955, 1160, 860), a: 30, f: .05, k: .25 },
-  plasma:  { l: 'Plasma pressure', u: 'kPa', d: 1, min: 50, max: 300, b: ph(160, 172, 236, 130), a: 18, f: .12, k: .5 },
-  coolant: { l: 'Coolant flow', u: '%', d: 1, min: 0, max: 100, b: ph(52, 58, 91, 44), a: 7, f: .06, k: .35 },
-  fuelA:   { l: 'Cell A', u: '%', d: 1, min: 0, max: 100, b: ph(64, 63, 58, 66), a: 4, f: .02, k: .2 },
-  fuelB:   { l: 'Cell B', u: '%', d: 1, min: 0, max: 100, b: ph(51, 50, 44, 53), a: 4, f: .025, k: .2 },
-  shield:  { l: 'Shields', u: '%', d: 0, min: 0, max: 100, b: ph(32, 55, 99, 28), a: 3, f: .2, k: .6 },
-  vel:     { l: 'Velocity', u: 'km/s', d: 1, b: ph(412, 340, 540, 7.8), a: 6, f: .04, k: .3 },
-  signal:  { l: 'Signal', u: '%', d: 0, min: 0, max: 100, b: ph(22, 81, 66, 38), a: 8, f: .3, k: .8 },
-  hull:    { l: 'Hull', u: '%', d: 1, min: 0, max: 100, b: ph(99.2, 99.2, 97.4, 99.1), a: .3, f: .03, k: .1 },
-  o2:      { l: 'O2 partial', u: 'kPa', d: 2, b: ph(21.2, 21.2, 21.1, 21.2), a: .12, f: .05, k: .2 },
-  hdg:     { l: 'Heading', u: '°', d: 1, b: ph(41, 47, 112, 300), a: 4, f: .03, k: .15 },
-};
-Object.values(CH).forEach((c, i) => { c.seed = i * 13 + 3; c.h = []; c.v = null; });
-const S = { t: 0, ph: null, alert: 0, contact: 0, planet: 0, lastHist: 0 };
-const HIST_DT = .2, HIST_N = 300;
-const ease = (v, target, k, dt) => v + (target - v) * (1 - Math.exp(-k * dt));
-function simStep(t, dt) {
-  S.t = t; S.ph = phaseAt(t);
-  const n = S.ph.name;
-  for (const c of Object.values(CH)) {
-    const target = c.b[n] + c.a * f1(t * c.f, c.seed);
-    c.v = c.v === null ? target : ease(c.v, target, c.k, dt);
-  }
-  S.alert = ease(S.alert, n === 'ALERT' ? 1 : 0, 1.5, dt);
-  S.contact = ease(S.contact, n === 'CONTACT' || n === 'ALERT' ? 1 : 0, .8, dt);
-  S.planet = ease(S.planet, n === 'SURVEY' ? 1 : 0, .25, dt);
-  while (S.lastHist + HIST_DT <= t) {
-    S.lastHist = S.lastHist ? S.lastHist + HIST_DT : t;
-    for (const c of Object.values(CH)) { c.h.push(c.v); if (c.h.length > HIST_N) c.h.shift(); }
-  }
-}
-
-/* ---------- ship's log: phase events + ambient chatter, both clock-derived ---------- */
-const CORPUS = ["INIT_SEQ -> handshake complete","SYS_PWR -> nominal","CORE_TEMP -> +4.8C rise detected","VECTOR_LOCK -> engaged","THRUST_CAL -> 99.76%","NET_MON -> 2 external pings lost","SHLD_GRID -> phase alignment ok","DRONE_LNK -> sync in 22ms","FSK_MUX -> band edge reached","RADIATION -> spike, 3.12mSv","NAV_DATA -> refreshing ephemeris","GRAV_WELL -> distortion detected","ANTENNA_02 -> retarget success","LIFE_SUPPORT -> O2 scrubbers optimal","CARGO_BAY_3 -> pressure stable","DOCK_CTRL -> airlock cycle complete","REACTOR_CTRL -> neutron flux nominal","SHIELD_EMITTER -> field harmonics synced","FTL_DRIVE -> precharge at 87%","COMM_ARRAY -> signal lock acquired","BIO_SCAN -> no anomalies detected","HULL_INTEGRITY -> microfracture sealed","THRUSTER_4 -> vector realigned","CRYO_POD_12 -> occupant stable","GRAV_GEN -> output at 1.02g","SOLAR_COLLECTOR -> panel 2 retracted","SECURITY -> level 2 clearance granted","NAV_AI -> course plotted to HD 40307g","FUEL_CELL -> hydrogen reserves at 62%","DOCKING_PORT_1 -> maglocks engaged","SENSOR_SUITE -> deep scan initiated","MED_BAY -> auto-suture complete","DATA_CORE -> checksum verified","PLASMA_VENT -> cycle initiated","COOLANT_LOOP -> flow rate nominal","ESCAPE_POD_5 -> ready for launch","QUANTUM_COMMS -> entanglement stable","ENGINEERING -> maintenance drone deployed","CIC -> command uplink stable","WEAPON_SYS -> safeties disengaged","ASTROGATION -> star chart updated","ENV_CTRL -> humidity at 41%","REACTOR_SHIELD -> neutron flux spike","MAGNETIC_CLAMP -> cargo secured","EXTERNAL_CAM_7 -> feed offline","INTERNAL_DIAG -> all systems green","POWER_GRID -> reroute complete","AI_CORE -> logic cycle 0x1A2B","DOCKING_SEQ -> clearance received","HYPERDRIVE -> coolant flush required","LIFEBOAT -> beacon ping acknowledged","FUSION_CHAMBER -> ignition sequence armed","NAV_DATA -> gravitational anomaly mapped","SHIELD_GRID -> phase shift detected","SECURITY -> unauthorized access attempt"];
-const PHASE_MSG = {
-  CRUISE: [['HELM -> resuming cruise profile', 0], ['CIC -> condition green', 0]],
-  CONTACT: [['COMMS -> unidentified carrier wave, bearing 047', 1], ['SENSORS -> contact designated K-7', 1], ['HELM -> reducing to 0.8 cruise', 0]],
-  ALERT: [['CIC -> !! CONDITION RED !!', 2], ['DEFENSE -> shields to full', 2], ['REACTOR -> emergency output authorised', 1], ['HELM -> evasive pattern three', 1]],
-  SURVEY: [['NAV -> orbit insertion complete, HD-4417 d', 0], ['SURVEY -> surface mapping in progress', 0], ['GEO -> silicate plateau detected', 0]],
-};
-const LOG = [], LOG_SLOT = 1.9;
-let logPhase = null, logSlot = 0, pending = [];
-function logStep(t, init) {
-  if (S.ph.id !== logPhase) {
-    logPhase = S.ph.id;
-    PHASE_MSG[S.ph.name].forEach(([txt, lvl], i) => pending.push({ ts: Math.max(S.ph.start + .4 + i * 1.3, init ? 0 : t), txt, lvl }));
-  }
-  const slot = Math.floor(t / LOG_SLOT);
-  if (init) logSlot = slot - 24;
-  while (logSlot < slot) {
-    logSlot++;
-    if (hash(logSlot) > .38) pending.push({ ts: logSlot * LOG_SLOT, txt: CORPUS[hash(logSlot * 3 + 1) * CORPUS.length | 0], lvl: /spike|unauthor|offline|distortion/i.test(CORPUS[hash(logSlot * 3 + 1) * CORPUS.length | 0]) ? 1 : 0 });
-  }
-  pending.sort((a, b) => a.ts - b.ts);
-  while (pending.length && pending[0].ts <= t) { LOG.push(pending.shift()); if (LOG.length > 80) LOG.shift(); }
-}
-/* warm up: one minute of history so graphs and log open mid-flight */
-{ const t0 = clock(); for (let t = t0 - 60; t < t0; t += .1) simStep(t, .1); logStep(t0, true); }
-
-/* ---------- drawing ---------- */
-const scene = document.createElement('canvas');
-const C = scene.getContext('2d');
-let TH = THEMES[0], U = 16, W = 0, H = 0;
-const font = (sz, wt = 400) => { C.font = `${wt} ${Math.round(sz * TH.fs)}px "${TH.font}", ui-monospace, monospace`; };
-function text(s, x, y, sz, col, align = 'left', base = 'alphabetic', wt) {
-  font(sz, wt); C.fillStyle = col; C.textAlign = align; C.textBaseline = base; C.fillText(String(s).toUpperCase(), x, y);
-}
-const fmt = (c, d = c.d) => c.v.toFixed(d);
-const alertCol = () => S.alert > .05 && Math.sin(S.t * 7) > 0 ? TH.c.danger : null;
-
-function frame(x, y, w, h, title) {
-  const c = TH.c, flash = S.alert > .3 && Math.sin(S.t * 7) > 0;
-  const edge = flash ? mix(c.dim, c.danger, .8) : c.dim;
-  const th = U * 1.9, lw = Math.max(1, U * .09);
-  C.lineWidth = lw;
-  if (TH.chrome !== 'line') { C.fillStyle = rgba(c.panel, TH.panelA); C.fillRect(x, y, w, h); }
-  C.strokeStyle = rgba(edge); C.fillStyle = rgba(edge);
-  if (TH.chrome === 'box') {
-    C.strokeRect(x + lw / 2, y + lw / 2, w - lw, h - lw);
-    font(U * .9); const tw = C.measureText(title.toUpperCase()).width + U * 1.2;
-    C.fillRect(x, y, tw, th * .78); text(title, x + U * .6, y + th * .39, U * .9, rgba(c.bg), 'left', 'middle');
-  } else if (TH.chrome === 'bracket') {
-    const L = Math.min(w, h) * .07;
-    C.beginPath();
-    for (const [px, py, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
-      C.moveTo(px + dx * L, py); C.lineTo(px, py); C.lineTo(px, py + dy * L);
-    }
-    C.stroke();
-    C.fillRect(x + U * .7, y + th * .5 - U * .25, U * .5, U * .5);
-    text(title, x + U * 1.6, y + th * .5, U * .9, rgba(c.ink, .8), 'left', 'middle');
-  } else if (TH.chrome === 'notch') {
-    const n = U * 1.2;
-    C.beginPath(); C.moveTo(x, y); C.lineTo(x + w - n, y); C.lineTo(x + w, y + n); C.lineTo(x + w, y + h);
-    C.lineTo(x + n, y + h); C.lineTo(x, y + h - n); C.closePath(); C.stroke();
-    C.fillStyle = rgba(flash ? c.danger : c.ink); C.fillRect(x, y, U * 3, lw * 3);
-    text(title, x + U * .8, y + th * .55, U * .9, rgba(c.ink, .85), 'left', 'middle', 600);
-  } else if (TH.chrome === 'line') {
-    font(U * .9); const tw = C.measureText(title.toUpperCase()).width;
-    C.beginPath(); C.moveTo(x + U * .5, y); C.lineTo(x, y); C.lineTo(x, y + h); C.lineTo(x + w, y + h); C.lineTo(x + w, y); C.lineTo(x + U * 1.5 + tw, y); C.stroke();
-    text(title, x + U, y, U * .9, rgba(c.ink, .75), 'left', 'middle');
-  } else {
-    if (flash) C.strokeRect(x, y, w, h);
-    text(title, x + U * .8, y + th * .55, U * .9, rgba(c.ink, .85), 'left', 'middle', 700);
-  }
-  const p = U * .8;
-  return { x: x + p, y: y + th, w: w - p * 2, h: h - th - p };
-}
-const clip = r => { C.save(); C.beginPath(); C.rect(r.x, r.y, r.w, r.h); C.clip(); };
-
-/* viewscreen: starfield, survey planet, contact bracket, HUD */
-const stars = Array.from({ length: 700 }, () => newStar(true));
-function newStar(any) { return { x: Math.random() * 2 - 1, y: (Math.random() * 2 - 1) * .7, z: any ? Math.random() + .02 : 1, b: Math.random() }; }
-function pView(r, dt) {
-  const c = TH.c; clip(r);
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, f = r.w * .25;
-  const sp = CH.vel.v / 412 * .32 + .004;
-  C.lineCap = 'round';
-  for (const s of stars) {
-    s.z -= sp * dt;
-    const x1 = cx + s.x / s.z * f, y1 = cy + s.y / s.z * f;
-    if (s.z < .03 || x1 < r.x || x1 > r.x + r.w || y1 < r.y || y1 > r.y + r.h) { Object.assign(s, newStar(false)); continue; }
-    const zt = Math.min(s.z + sp * .09, 2), x0 = cx + s.x / zt * f, y0 = cy + s.y / zt * f;
-    C.strokeStyle = rgba(c.ink, clamp((1 - s.z) * 1.3, 0, 1) * (.35 + .65 * s.b));
-    C.lineWidth = Math.max(1, U * .14 * (1.1 - s.z));
-    C.beginPath(); C.moveTo(x0, y0); C.lineTo(x1 + .01, y1); C.stroke();
-  }
-  if (S.planet > .01) {
-    const pr = r.h * .38 * sm(clamp(S.planet, 0, 1)), px = cx + r.w * .14, py = cy + r.h * .05;
-    C.fillStyle = rgba(c.bg); C.beginPath(); C.arc(px, py, pr, 0, TAU); C.fill();
-    wireSphere(px, py, pr, S.t * .06, .38);
-    text('HD-4417 d', px + pr * .75, py - pr * .85, U * .85, rgba(c.ink, .85 * S.planet));
-    text('ALT ' + (380 + 40 * f1(S.t * .05, 2)).toFixed(0) + ' KM', px + pr * .75, py - pr * .85 + U * 1.1, U * .75, rgba(c.ink, .6 * S.planet));
-  }
-  if (S.contact > .02) {
-    const kx = cx - r.w * (.2 + .04 * Math.sin(S.t * .13)), ky = cy - r.h * (.14 + .04 * Math.cos(S.t * .11));
-    const col = S.alert > .5 ? c.danger : c.warn, blink = S.alert > .5 ? (Math.sin(S.t * 10) > 0 ? 1 : .35) : 1;
-    const b = U * (1.3 + .4 * Math.sin(S.t * 2)), L = U * .6;
-    C.strokeStyle = rgba(col, S.contact * blink); C.lineWidth = Math.max(1, U * .12); C.beginPath();
-    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { C.moveTo(kx + dx * b, ky + dy * (b - L)); C.lineTo(kx + dx * b, ky + dy * b); C.lineTo(kx + dx * (b - L), ky + dy * b); }
-    C.stroke();
-    C.fillStyle = rgba(col, S.contact); C.fillRect(kx - 2, ky - 2, 4, 4);
-    text('K-7  RNG ' + (41.2 - S.ph.p * 18).toFixed(1) + ' KM', kx + b + U * .5, ky - U * .2, U * .8, rgba(col, S.contact * blink));
-    text('BRG 047  UNKNOWN', kx + b + U * .5, ky + U * .9, U * .7, rgba(col, S.contact * .7));
-  }
-  // HUD
-  const ink = rgba(c.ink, .75), hdg = CH.hdg.v, tw = r.w * .5, tx = cx - tw / 2, ty = r.y + U * 1.4;
-  C.strokeStyle = ink; C.lineWidth = Math.max(1, U * .08); C.beginPath();
-  for (let d = Math.ceil((hdg - 30) / 5) * 5; d <= hdg + 30; d += 5) {
-    const x = tx + (d - hdg + 30) / 60 * tw, big = d % 15 === 0;
-    C.moveTo(x, ty); C.lineTo(x, ty + U * (big ? .7 : .35));
-    if (big) text(String(((d % 360) + 360) % 360).padStart(3, '0'), x, ty + U * 1.7, U * .7, ink, 'center');
-  }
-  C.moveTo(cx - U * .4, ty - U * .5); C.lineTo(cx, ty - U * .05); C.lineTo(cx + U * .4, ty - U * .5);
-  const rr = U * 1.3;
-  C.moveTo(cx + rr, cy); C.arc(cx, cy, rr, 0, TAU);
-  C.moveTo(cx - rr * 2.6, cy); C.lineTo(cx - rr * 1.3, cy); C.moveTo(cx + rr * 1.3, cy); C.lineTo(cx + rr * 2.6, cy);
-  for (const k of [-1, 1]) { const y = cy + k * r.h * .22; C.moveTo(cx - r.w * .09, y); C.lineTo(cx - r.w * .04, y); C.moveTo(cx + r.w * .04, y); C.lineTo(cx + r.w * .09, y); }
-  C.stroke();
-  text('VEL ' + fmt(CH.vel) + ' KM/S', r.x + U * .4, r.y + r.h - U * .6, U * .9, rgba(c.ink, .85));
-  text('THR ' + (CH.reactor.v / 1.6).toFixed(0) + '%', r.x + r.w - U * .4, r.y + r.h - U * .6, U * .9, rgba(c.ink, .85), 'right');
-  C.restore();
-}
-function wireSphere(cx, cy, R, rot, tilt) {
-  const ct = Math.cos(tilt), st = Math.sin(tilt);
-  const P = (lat, lon) => { const x = Math.cos(lat) * Math.sin(lon + rot), y = Math.sin(lat), z = Math.cos(lat) * Math.cos(lon + rot); return [cx + x * R, cy - (y * ct - z * st) * R, y * st + z * ct]; };
-  const front = new Path2D(), back = new Path2D();
-  const line = pts => { for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], p = a[2] + b[2] > 0 ? front : back; p.moveTo(a[0], a[1]); p.lineTo(b[0], b[1]); } };
-  for (let i = -4; i <= 4; i++) { const pts = []; for (let j = 0; j <= 48; j++) pts.push(P(i * Math.PI / 10, j / 48 * TAU)); line(pts); }
-  for (let i = 0; i < 12; i++) { const pts = []; for (let j = 0; j <= 32; j++) pts.push(P(-Math.PI / 2 + j / 32 * Math.PI, i / 12 * TAU)); line(pts); }
-  C.lineWidth = Math.max(1, U * .08);
-  C.strokeStyle = rgba(TH.c.ink, .13); C.stroke(back);
-  C.strokeStyle = rgba(TH.c.ink, .8); C.stroke(front);
-  C.lineWidth = Math.max(1, U * .14); C.beginPath(); C.arc(cx, cy, R, 0, TAU); C.stroke();
-}
-
-/* radar: deterministic sweep, so blips, fades and ghost trails need no stored state */
-const TGT = Array.from({ length: 11 }, (_, i) => {
-  const R = k => hash(i * 31 + k * 7 + 1234), A = 'ABCDEFHJKLMNPRSTUVXZ';
-  return { x: R(1) * 2 - 1, y: R(2) * 2 - 1, vx: (R(3) - .5) * .012, vy: (R(4) - .5) * .012, thr: R(6), id: A[R(7) * 20 | 0] + A[R(8) * 20 | 0] + '-' + (R(9) * 90 + 10 | 0) };
-});
-const SW = 1.4, SCROLL = .012, wrapc = v => ((v + 1.2) % 2.4 + 2.4) % 2.4 - 1.2;
-const tpos = (T, t) => T.k ? T.pos(t) : [wrapc(T.x + T.vx * t), wrapc(T.y + T.vy * t + SCROLL * t)];
-const K7 = { k: true, id: 'K-7', thr: 1, pos: t => { const p = phaseAt(t), d = p.name === 'ALERT' ? .45 - p.p * .2 : .9 - p.p * .45, a = -1.6 + .3 * Math.sin(t * .05); return [Math.cos(a) * d, Math.sin(a) * d]; } };
-function pRadar(r) {
-  const c = TH.c, cx = r.x + r.w / 2, cy = r.y + r.h / 2, R = Math.min(r.w, r.h) * .48, t = S.t;
-  C.save(); C.beginPath(); C.arc(cx, cy, R, 0, TAU); C.clip();
-  // terrain contours via marching squares
-  const N = 34, g = new Float32Array((N + 1) * (N + 1)), oy = t * SCROLL;
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) g[j * (N + 1) + i] = f2((i / N * 2 - 1) * 1.6 + 40, (j / N * 2 - 1 - oy) * 1.6, 7);
-  const cs = 2 * R / N;
-  [-.36, -.16, .04, .24, .44].forEach((lv, li) => {
-    C.beginPath();
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const a = g[j * (N + 1) + i], b = g[j * (N + 1) + i + 1], cc = g[(j + 1) * (N + 1) + i + 1], d = g[(j + 1) * (N + 1) + i];
-      const pts = [], x0 = cx - R + i * cs, y0 = cy - R + j * cs;
-      if ((a < lv) !== (b < lv)) pts.push([x0 + (lv - a) / (b - a) * cs, y0]);
-      if ((b < lv) !== (cc < lv)) pts.push([x0 + cs, y0 + (lv - b) / (cc - b) * cs]);
-      if ((d < lv) !== (cc < lv)) pts.push([x0 + (lv - d) / (cc - d) * cs, y0 + cs]);
-      if ((a < lv) !== (d < lv)) pts.push([x0, y0 + (lv - a) / (d - a) * cs]);
-      for (let k = 0; k + 1 < pts.length; k += 2) { C.moveTo(pts[k][0], pts[k][1]); C.lineTo(pts[k + 1][0], pts[k + 1][1]); }
-    }
-    C.strokeStyle = rgba(c.dim, li % 2 ? .9 : .55); C.lineWidth = Math.max(1, U * .07); C.stroke();
-  });
-  const a = (t * SW) % TAU;
-  for (let k = 0; k < 28; k++) {
-    C.fillStyle = rgba(c.ink, .13 * (1 - k / 28)); C.beginPath(); C.moveTo(cx, cy); C.arc(cx, cy, R, a - (k + 1) * .022, a - k * .022); C.closePath(); C.fill();
-  }
-  C.strokeStyle = rgba(c.ink, .9); C.lineWidth = Math.max(1, U * .1); C.beginPath(); C.moveTo(cx, cy); C.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); C.stroke();
-  const per = TAU / SW, list = S.contact > .05 ? [...TGT, K7] : TGT;
-  for (const T of list) {
-    const [x, y] = tpos(T, t); if (Math.hypot(x, y) > 1) continue;
-    const since = (((a - Math.atan2(y, x)) % TAU) + TAU) % TAU / SW, al = clamp(1 - since / (per * .95), 0, 1);
-    const col = T.thr > .9 ? c.danger : T.thr > .55 ? c.warn : c.ink;
-    for (let k = 1; k <= 4; k++) {
-      const [gx, gy] = tpos(T, t - since - k * per); C.fillStyle = rgba(col, .3 * (1 - k / 5));
-      C.fillRect(cx + gx * R - 1.5, cy + gy * R - 1.5, 3, 3);
-    }
-    const sx = cx + x * R, sy = cy + y * R;
-    C.fillStyle = rgba(col, al); C.beginPath(); C.arc(sx, sy, U * .3, 0, TAU); C.fill();
-    font(U * .7); const lw = C.measureText(T.id).width + U * .5;
-    C.fillStyle = rgba(col, .35 + .55 * al); C.fillRect(sx + U * .5, sy - U * 1.4, lw, U * 1.05);
-    text(T.id, sx + U * .75, sy - U * .87, U * .7, rgba(c.bg), 'left', 'middle');
-  }
-  C.restore();
-  C.strokeStyle = rgba(c.ink, .3); C.lineWidth = Math.max(1, U * .07); C.beginPath();
-  for (const k of [.25, .5, .75]) { C.moveTo(cx + R * k, cy); C.arc(cx, cy, R * k, 0, TAU); }
-  C.moveTo(cx - R, cy); C.lineTo(cx + R, cy); C.moveTo(cx, cy - R); C.lineTo(cx, cy + R); C.stroke();
-  C.strokeStyle = rgba(c.ink, .8); C.lineWidth = Math.max(1, U * .12); C.beginPath(); C.arc(cx, cy, R, 0, TAU);
-  for (let d = 0; d < 360; d += 10) { const q = d / 180 * Math.PI - Math.PI / 2, l = d % 30 ? .03 : .06; C.moveTo(cx + Math.cos(q) * R, cy + Math.sin(q) * R); C.lineTo(cx + Math.cos(q) * R * (1 - l), cy + Math.sin(q) * R * (1 - l)); }
-  C.stroke();
-  for (let d = 0; d < 360; d += 90) { const q = d / 180 * Math.PI - Math.PI / 2; text(String(d).padStart(3, '0'), cx + Math.cos(q) * R * .88, cy + Math.sin(q) * R * .88, U * .7, rgba(c.ink, .7), 'center', 'middle'); }
-  text('RNG 40 KM', r.x, r.y + r.h, U * .7, rgba(c.ink, .6), 'left', 'bottom');
-  text(list.length + ' TRACKS', r.x + r.w, r.y + r.h, U * .7, rgba(c.ink, .6), 'right', 'bottom');
-}
-
-/* oscilloscope + spectrum */
-function pScope(r) {
-  const c = TH.c, t = S.t, sig = CH.signal.v / 100, wh = r.h * .62, mid = r.y + wh / 2;
-  C.strokeStyle = rgba(c.dim, .9); C.lineWidth = 1; C.setLineDash([1, U * .35]); C.beginPath();
-  for (let i = 0; i <= 8; i++) { const x = r.x + r.w * i / 8; C.moveTo(x, r.y); C.lineTo(x, r.y + wh); }
-  for (let i = 0; i <= 4; i++) { const y = r.y + wh * i / 4; C.moveTo(r.x, y); C.lineTo(r.x + r.w, y); }
-  C.stroke(); C.setLineDash([]);
-  const trace = (amp, ph, al, lw) => {
-    C.beginPath();
-    for (let i = 0; i <= 160; i++) {
-      const u = i / 160 * 40, x = r.x + r.w * i / 160;
-      const y = mid + (Math.sin(u * 1.1 + t * 3 + ph) * .5 * sig + Math.sin(u * 3.3 - t * 7.3) * .22 * sig + n1(u * 2 + t * 9, 3 + ph) * .3 * (1 - sig * .6)) * amp * wh * .45;
-      i ? C.lineTo(x, y) : C.moveTo(x, y);
-    }
-    C.strokeStyle = rgba(c.ink, al); C.lineWidth = lw; C.stroke();
-  };
-  trace(.5, 2, .35, Math.max(1, U * .08)); trace(1, 0, .95, Math.max(1.5, U * .13));
-  const bins = 28, by = r.y + wh + U * .6, bh = r.h - wh - U * 1.9, bw = r.w / bins;
-  for (let i = 0; i < bins; i++) {
-    const v = clamp(.12 + .35 * Math.abs(f1(i * .37 + t * 1.5, 5)) + sig * .7 * Math.exp(-((i - 9) ** 2) / 6), 0, 1);
-    const segs = 8, lit = Math.round(v * segs);
-    for (let s = 0; s < segs; s++) { C.fillStyle = rgba(s >= 6 ? c.warn : c.ink, s < lit ? .9 : .1); C.fillRect(r.x + i * bw + 1, by + bh - (s + 1) * bh / segs + 1, bw - 2, bh / segs - 2); }
-  }
-  text('CH 4  2.40 GHZ', r.x, r.y + r.h, U * .7, rgba(c.ink, .65), 'left', 'bottom');
-  text('SNR ' + (sig * 38).toFixed(1) + ' DB', r.x + r.w, r.y + r.h, U * .7, rgba(c.ink, .65), 'right', 'bottom');
-}
-
-/* system map */
-const PL = [{ n: 'b', r: .2, s: .05, a: 1 }, { n: 'c', r: .38, s: .028, a: 3 }, { n: 'd', r: .6, s: .014, a: 5.2 }, { n: 'e', r: .86, s: .007, a: .6 }];
-function pOrbit(r) {
-  const c = TH.c, t = S.t, cx = r.x + r.w / 2, cy = r.y + r.h / 2, R = Math.min(r.w / 2, r.h / 1.24) * .95, sq = .62;
-  C.strokeStyle = rgba(c.dim, .5); C.lineWidth = 1; C.beginPath();
-  for (let i = -6; i <= 6; i++) { C.moveTo(cx + i * R / 6, r.y); C.lineTo(cx + i * R / 6, r.y + r.h); }
-  C.stroke();
-  C.fillStyle = rgba(c.hi); C.beginPath(); C.arc(cx, cy, U * .55, 0, TAU); C.fill();
-  C.setLineDash([2, U * .35]); C.strokeStyle = rgba(c.ink, .45); C.beginPath();
-  for (const p of PL) { C.moveTo(cx + p.r * R, cy); C.ellipse(cx, cy, p.r * R, p.r * R * sq, 0, 0, TAU); }
-  C.stroke(); C.setLineDash([]);
-  const pp = p => { const a = p.a + t * p.s; return [cx + Math.cos(a) * p.r * R, cy + Math.sin(a) * p.r * R * sq]; };
-  for (const p of PL) { const [x, y] = pp(p); C.fillStyle = rgba(c.ink); C.beginPath(); C.arc(x, y, U * .35, 0, TAU); C.fill(); text('HD-4417 ' + p.n, x + U * .6, y - U * .4, U * .7, rgba(c.ink, .8)); }
-  const [dx, dy] = pp(PL[2]), m = ((t % CYCLE) + CYCLE) % CYCLE / CYCLE;
-  const sa = 2.2 + t * .01, path = [];
-  for (let i = 0; i <= 60; i++) { const k = i / 60, rad = lerp(.24, .6, sm(k)) * R; const a2 = lerp(sa, Math.atan2((dy - cy) / sq, dx - cx) + Math.round((sa - Math.atan2((dy - cy) / sq, dx - cx)) / TAU) * TAU, k); path.push([cx + Math.cos(a2) * rad, cy + Math.sin(a2) * rad * sq]); }
-  const prog = S.ph.name === 'SURVEY' ? 1 : clamp(m / ((CYCLE - 70) / CYCLE), 0, 1), cut = Math.round(prog * 60);
-  C.lineWidth = Math.max(1, U * .1);
-  C.strokeStyle = rgba(c.warn, .9); C.beginPath(); path.slice(0, cut + 1).forEach(([x, y], i) => i ? C.lineTo(x, y) : C.moveTo(x, y)); C.stroke();
-  C.setLineDash([U * .4, U * .4]); C.strokeStyle = rgba(c.warn, .5); C.beginPath(); path.slice(cut).forEach(([x, y], i) => i ? C.lineTo(x, y) : C.moveTo(x, y)); C.stroke(); C.setLineDash([]);
-  const [sx, sy] = path[cut]; C.fillStyle = rgba(c.warn); C.beginPath(); C.moveTo(sx, sy - U * .6); C.lineTo(sx + U * .45, sy + U * .4); C.lineTo(sx - U * .45, sy + U * .4); C.fill();
-  const b = U * 1.2; C.strokeStyle = rgba(c.warn, .9); C.strokeRect(dx - b, dy - b, b * 2, b * 2);
-  text('KESTREL', sx + U * .7, sy + U * 1.1, U * .7, rgba(c.warn));
-  text('SYSTEM HD-4417 · 4 BODIES', r.x, r.y + r.h, U * .7, rgba(c.ink, .65), 'left', 'bottom');
-  text('ETA ' + (S.ph.name === 'SURVEY' ? 'IN ORBIT' : ((1 - prog) * 9.4).toFixed(1) + ' D'), r.x + r.w, r.y + r.h, U * .7, rgba(c.ink, .65), 'right', 'bottom');
-}
-
-/* strip chart with auto-ranging axis */
-function pGraph(r, key) {
-  const c = TH.c, ch = CH[key], h = ch.h;
-  text(fmt(ch), r.x + r.w, r.y + U * .9, U * 1.6, rgba(c.hi), 'right', 'middle');
-  text(ch.u, r.x + r.w, r.y + U * 2.4, U * .7, rgba(c.ink, .6), 'right', 'middle');
-  const g = { x: r.x, y: r.y + U * .3, w: r.w - U * 6.5, h: r.h - U * .3 };
-  let lo = Math.min(...h), hi = Math.max(...h); const pad = Math.max((hi - lo) * .25, Math.abs(hi) * .01 + .1);
-  ch.lo = ch.lo === undefined ? lo - pad : lerp(ch.lo, lo - pad, .05); ch.hi = ch.hi === undefined ? hi + pad : lerp(ch.hi, hi + pad, .05);
-  lo = ch.lo; hi = ch.hi;
-  C.strokeStyle = rgba(c.dim, .9); C.lineWidth = 1; C.setLineDash([1, U * .3]); C.beginPath();
-  for (let i = 0; i <= 4; i++) { const y = g.y + g.h * i / 4; C.moveTo(g.x, y); C.lineTo(g.x + g.w, y); }
-  C.stroke(); C.setLineDash([]);
-  for (let i = 0; i < 4; i++) text((hi - (hi - lo) * i / 4).toFixed(ch.d ? 1 : 0), g.x + U * .3, g.y + g.h * i / 4 + U * .25, U * .65, rgba(c.ink, .5), 'left', 'top');
-  const frac = (S.t - S.lastHist) / HIST_DT, dx = g.w / (HIST_N - 1), X = i => g.x + g.w - (h.length - 1 - i + frac) * dx, Y = v => g.y + g.h * (1 - (v - lo) / (hi - lo));
-  C.save(); C.beginPath(); C.rect(g.x, g.y - 2, g.w, g.h + 4); C.clip();
-  C.beginPath(); h.forEach((v, i) => i ? C.lineTo(X(i), Y(v)) : C.moveTo(X(i), Y(v)));
-  C.strokeStyle = rgba(c.ink); C.lineWidth = Math.max(1.5, U * .13); C.stroke();
-  C.lineTo(X(h.length - 1), g.y + g.h); C.lineTo(X(0), g.y + g.h); C.closePath(); C.fillStyle = rgba(c.ink, .08); C.fill();
-  C.restore();
-  C.fillStyle = rgba(c.hi); C.beginPath(); C.arc(X(h.length - 1), Y(h[h.length - 1]), U * .25, 0, TAU); C.fill();
-}
-
-/* segmented bar columns */
-function pBars(r, keys) {
-  const c = TH.c, n = keys.length, cw = r.w / n, segs = 18, top = r.y + U * 1.6, bot = r.y + r.h - U * 1.6, sh = (bot - top) / segs;
-  keys.forEach((k, i) => {
-    const ch = CH[k], v = clamp((ch.v - ch.min) / (ch.max - ch.min), 0, 1), lit = Math.round(v * segs), x = r.x + i * cw + cw * .22, w = cw * .56;
-    for (let s = 0; s < segs; s++) {
-      const col = s >= segs - 3 ? c.warn : s < 3 ? c.danger : c.ink;
-      C.fillStyle = rgba(s === lit - 1 ? c.hi : col, s < lit ? .9 : .09); C.fillRect(x, bot - (s + 1) * sh + 1, w, sh - 2);
-    }
-    text(fmt(ch, 0), x + w / 2, r.y + U * .7, U * 1.05, rgba(c.hi), 'center', 'middle');
-    text(ch.l, x + w / 2, r.y + r.h - U * .5, U * .7, rgba(c.ink, .75), 'center', 'middle');
-  });
-}
-
-/* arc gauge */
-function pArc(r, key) {
-  const c = TH.c, ch = CH[key], v = clamp((ch.v - ch.min) / (ch.max - ch.min), 0, 1), cx = r.x + r.w / 2, cy = r.y + r.h * .52, R = Math.min(r.w, r.h) * .44;
-  const a0 = Math.PI * .75, span = Math.PI * 1.5, n = 44, lit = Math.round(v * n);
-  C.lineWidth = Math.max(2, R * .07); C.lineCap = 'butt';
-  for (let i = 0; i < n; i++) {
-    const a = a0 + span * (i + .5) / n, col = i / n > .82 ? c.warn : c.ink;
-    C.strokeStyle = rgba(i === lit - 1 ? c.hi : col, i < lit ? .95 : .1); C.beginPath();
-    C.moveTo(cx + Math.cos(a) * R * .8, cy + Math.sin(a) * R * .8); C.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); C.stroke();
-  }
-  text(fmt(ch), cx, cy, R * .38, rgba(c.hi), 'center', 'middle');
-  text(ch.u, cx, cy + R * .36, R * .15, rgba(c.ink, .7), 'center', 'middle');
-  text(ch.min, cx + Math.cos(a0) * R * .7, cy + Math.sin(a0) * R * .7 + U * .4, U * .65, rgba(c.ink, .5), 'center', 'middle');
-  text(ch.max, cx + Math.cos(a0 + span) * R * .7, cy + Math.sin(a0 + span) * R * .7 + U * .4, U * .65, rgba(c.ink, .5), 'center', 'middle');
-}
-
-/* noise-driven status lights */
-function pLights(r) {
-  const c = TH.c, cell = U * 1.35, cols = Math.max(1, Math.floor(r.w / cell)), rows = Math.max(1, Math.floor(r.h / cell));
-  const ox = r.x + (r.w - cols * cell) / 2, oy = r.y + (r.h - rows * cell) / 2;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const v = (f2(i * .33, j * .33 + S.t * .35, 3) + 1) / 2 + S.alert * .07;
-    const [col, a] = v < .55 ? [c.dim, .35] : v < .66 ? [c.ink, .75] : v < .76 ? [c.warn, .9] : [c.danger, 1];
-    C.fillStyle = rgba(col, a); C.fillRect(ox + i * cell + 2, oy + j * cell + 2, cell - 4, cell - 4);
-  }
-}
-
-/* typewriter log */
-function pLog(r) {
-  const c = TH.c, lh = U * 1.35, max = Math.max(1, Math.floor(r.h / lh)), rows = LOG.slice(-max);
-  clip(r);
-  rows.forEach((e, i) => {
-    const d = new Date((e.ts + EPOCH) * 1000), ts = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
-    const full = ts + '  ' + e.txt, shown = full.slice(0, Math.max(10, Math.floor((S.t - e.ts) * 75)));
-    const col = e.lvl === 2 ? c.danger : e.lvl === 1 ? c.warn : c.ink;
-    text(shown, r.x, r.y + (i + .8) * lh, U * .82, rgba(col, i === rows.length - 1 ? 1 : .55 + .4 * i / rows.length));
-    if (i === rows.length - 1 && Math.sin(S.t * 6) > 0) { font(U * .82); C.fillStyle = rgba(c.ink); C.fillRect(r.x + C.measureText(shown.toUpperCase()).width + U * .2, r.y + (i + .1) * lh, U * .55, lh * .85); }
-  });
-  C.restore();
-}
-
-/* large readouts */
-function pReadout(r, keys) {
-  const c = TH.c, rh = r.h / keys.length;
-  keys.forEach((k, i) => {
-    const ch = CH[k], y = r.y + i * rh;
-    text(ch.l, r.x, y + rh * .28, U * .7, rgba(c.ink, .65), 'left', 'middle');
-    text(fmt(ch), r.x + r.w - U * 2.6, y + rh * .68, Math.min(rh * .5, U * 2), rgba(c.hi), 'right', 'middle');
-    text(ch.u, r.x + r.w, y + rh * .7, U * .7, rgba(c.ink, .65), 'right', 'middle');
-    if (i) { C.fillStyle = rgba(c.dim, .7); C.fillRect(r.x, y, r.w, 1); }
-  });
-}
-
-/* header */
-const STATUS = { CRUISE: 'Condition green', CONTACT: 'Contact · K-7', ALERT: 'Condition red', SURVEY: 'Survey orbit' };
-function pHeader(x, y, w, h, station) {
-  const c = TH.c, mid = y + h / 2;
-  text('ISV Kestrel', x, mid, U * 1.5, rgba(c.hi), 'left', 'middle', 700);
-  font(U * 1.5, 700); const nw = C.measureText('ISV KESTREL').width;
-  text('// ' + station, x + nw + U, mid, U * 1, rgba(c.ink, .7), 'left', 'middle');
-  const st = STATUS[S.ph.name], red = S.ph.name === 'ALERT', col = red ? c.danger : S.ph.name === 'CONTACT' ? c.warn : c.ink;
-  font(U * 1.05, 600); const sw = C.measureText(st.toUpperCase()).width + U * 2.4, sx = x + w / 2 - sw / 2;
-  const on = !red || Math.sin(S.t * 7) > 0;
-  C.fillStyle = rgba(col, on ? 1 : .15); C.fillRect(sx, mid - U * .95, sw, U * 1.9);
-  text(st, x + w / 2, mid + U * .05, U * 1.05, rgba(on ? c.bg : col), 'center', 'middle', 600);
-  const d = new Date(), met = Math.floor(S.t - Date.UTC(2026, 9, 3) / 1000 + EPOCH);
-  const metS = 'MET ' + String(Math.floor(met / 86400)).padStart(3, '0') + ':' + [met / 3600 % 24, met / 60 % 60, met % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
-  text(metS + '    ' + d.toTimeString().slice(0, 8), x + w, mid, U * 1, rgba(c.ink, .85), 'right', 'middle');
-  C.fillStyle = rgba(c.dim); C.fillRect(x, y + h - 1, w, Math.max(1, U * .08));
-}
-
-/* ---------- stations (12x8 grid) ---------- */
-const STATIONS = {
-  bridge: { name: 'Bridge', p: [[pView, 0, 0, 7, 5, 'Forward view'], [pRadar, 7, 0, 5, 5, 'Proximity'], [pLog, 0, 5, 4, 3, 'Ship log'], [pBars, 4, 5, 3, 3, 'Power', ['fuelA', 'fuelB', 'coolant', 'shield']], [pScope, 7, 5, 3, 3, 'Comms'], [pReadout, 10, 5, 2, 3, 'Flight', ['vel', 'hdg', 'hull']]] },
-  view: { name: 'Viewscreen', p: [[pView, 0, 0, 9, 8, 'Forward view'], [pRadar, 9, 0, 3, 3, 'Proximity'], [pReadout, 9, 3, 3, 3, 'Flight', ['vel', 'hdg', 'shield']], [pScope, 9, 6, 3, 2, 'Comms']] },
-  eng: { name: 'Engineering', p: [[pGraph, 0, 0, 6, 3, 'Reactor output', 'reactor'], [pGraph, 0, 3, 6, 2, 'Core temperature', 'core'], [pArc, 6, 0, 3, 3, 'Plasma', 'plasma'], [pArc, 9, 0, 3, 3, 'Coolant', 'coolant'], [pLights, 6, 3, 6, 2, 'Bus matrix'], [pBars, 0, 5, 3, 3, 'Cells', ['fuelA', 'fuelB', 'shield']], [pLog, 3, 5, 5, 3, 'Ship log'], [pReadout, 8, 5, 4, 3, 'Life support', ['o2', 'hull', 'reactor']]] },
-  nav: { name: 'Navigation', p: [[pOrbit, 0, 0, 7, 5, 'System map'], [pRadar, 7, 0, 5, 5, 'Proximity'], [pScope, 0, 5, 4, 3, 'Comms'], [pGraph, 4, 5, 4, 3, 'Velocity', 'vel'], [pLog, 8, 5, 4, 3, 'Ship log']] },
-};
-const SKEYS = Object.keys(STATIONS);
-let station = 'bridge';
-
-function draw(dt) {
-  const c = TH.c;
-  C.setTransform(1, 0, 0, 1, 0, 0);
-  C.fillStyle = rgba(c.bg); C.fillRect(0, 0, W, H);
-  if (TH.rain) {
-    const g = C.createLinearGradient(0, H * .45, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, rgba(c.warn, .1));
-    C.fillStyle = g; C.fillRect(0, 0, W, H);
-    const g2 = C.createRadialGradient(W * .85, -H * .1, 0, W * .85, -H * .1, H * .9); g2.addColorStop(0, rgba(c.danger, .12)); g2.addColorStop(1, 'rgba(0,0,0,0)');
-    C.fillStyle = g2; C.fillRect(0, 0, W, H);
-  }
-  const m = U * (1.2 + TH.fx.curve * 16), hh = U * 3.2, gap = U * .7;
-  pHeader(m, m * .6, W - m * 2, hh, STATIONS[station].name);
-  const gx = m, gy = m * .6 + hh + gap, gw = W - m * 2, gh = H - gy - m * .8, cw = (gw + gap) / 12, rh = (gh + gap) / 8;
-  for (const [fn, x, y, w, h, title, arg] of STATIONS[station].p) {
-    const r = frame(gx + x * cw, gy + y * rh, w * cw - gap, h * rh - gap, title);
-    fn(r, fn === pView ? dt : arg);
-  }
-  if (TH.rain) {
-    C.strokeStyle = rgba(c.hi, .05); C.lineWidth = Math.max(1, U * .06); C.beginPath();
-    for (let i = 0; i < 220; i++) {
-      const sp = .6 + hash(i + 900) * .8, x = (hash(i) * W + S.t * W * .02) % W, y = ((hash(i + 500) + S.t * sp * 1.4) % 1.2 - .1) * H;
-      C.moveTo(x, y); C.lineTo(x - U * .5, y + U * 3);
-    }
-    C.stroke();
-  }
-}
-
-/* ---------- CRT post-processing ---------- */
-const glc = document.getElementById('gl');
-let gl = null, P1, P2, sceneTex, fbt = [], fbo = [], cur = 0;
-const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
-const FS1 = `precision mediump float;varying vec2 uv;uniform sampler2D scene,prev;uniform float persist;
-void main(){vec3 s=texture2D(scene,uv).rgb;vec3 p=texture2D(prev,uv).rgb*persist;gl_FragColor=vec4(max(s,p),1.);}`;
-const FS2 = `precision highp float;varying vec2 uv;uniform sampler2D img;uniform vec2 res;uniform float time,curve,scan,bloom,aberr,grain,flick,vig,glow;
-float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){
-  vec2 c=uv*2.-1.;c+=c*(c.yx*c.yx)*curve;vec2 w=c*.5+.5;
-  if(w.x<0.||w.x>1.||w.y<0.||w.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
-  vec2 px=vec2(1.)/res*(res.y/1080.);
-  vec2 ab=px*aberr*(w-.5)*2.;
-  vec3 col=vec3(texture2D(img,w+ab).r,texture2D(img,w).g,texture2D(img,w-ab).b);
-  vec3 b=vec3(0.);
-  for(int i=0;i<12;i++){float a=float(i)*.5236+.26;vec2 d=vec2(cos(a),sin(a))*px*glow;
-    b+=texture2D(img,w+d*2.5).rgb*.5+texture2D(img,w+d*6.).rgb*.35+texture2D(img,w+d*13.).rgb*.25;}
-  b=max(b/12.-.05,0.);
-  col+=b*bloom*.75;
-  float per=max(2.,res.y/380.);
-  col*=1.-scan*.5*(.5-.5*cos(gl_FragCoord.y*6.2832/per));
-  col+=(h(gl_FragCoord.xy+fract(time)*91.)-.5)*grain;
-  col*=1.-flick*h(vec2(floor(time*30.),3.));
-  col*=mix(1.,smoothstep(1.9,.55,length(c)),vig);
-  vec2 e=smoothstep(0.,.006,w)*smoothstep(0.,.006,1.-w);col*=e.x*e.y;
-  gl_FragColor=vec4(col,1.);
-}`;
-function initGL() {
-  gl = glc.getContext('webgl', { antialias: false, alpha: false });
-  if (!gl) throw new Error('no webgl');
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = fs => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); p.u = n => gl.getUniformLocation(p, n); return p; };
-  P1 = prog(FS1); P2 = prog(FS2);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  sceneTex = mkTex();
-}
-function mkTex(w, h) {
-  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  if (w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  return t;
-}
-function sizeGL() {
-  for (let i = 0; i < 2; i++) {
-    if (fbt[i]) { gl.deleteTexture(fbt[i]); gl.deleteFramebuffer(fbo[i]); }
-    fbt[i] = mkTex(W, H); fbo[i] = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[i]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbt[i], 0);
-    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-  }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-}
-function post(dt, now) {
-  const fx = TH.fx;
-  gl.viewport(0, 0, W, H);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[cur]); gl.useProgram(P1);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fbt[1 - cur]);
-  gl.uniform1i(P1.u('scene'), 0); gl.uniform1i(P1.u('prev'), 1); gl.uniform1f(P1.u('persist'), Math.pow(fx.persist, dt * 60));
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(P2);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbt[cur]); gl.uniform1i(P2.u('img'), 0);
-  gl.uniform2f(P2.u('res'), W, H); gl.uniform1f(P2.u('time'), now % 1000);
-  for (const k of ['curve', 'scan', 'bloom', 'aberr', 'grain', 'flick', 'vig', 'glow']) gl.uniform1f(P2.u(k), fx[k]);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  cur = 1 - cur;
-}
-
-/* ---------- sizing, state, controls ---------- */
-function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), cw = innerWidth, ch = innerHeight;
-  const sc = Math.min(dpr, Math.sqrt(4.2e6 / (cw * ch)));
-  W = Math.round(cw * sc); H = Math.round(ch * sc);
-  scene.width = glc.width = W; scene.height = glc.height = H;
-  U = Math.max(7, Math.min(W / 110, H / 62));
-  if (gl) sizeGL();
-}
-const bc = (() => { try { return new BroadcastChannel('fantasyui'); } catch (e) { return null; } })();
-function setTheme(i, from) {
-  TH = THEMES[(i + THEMES.length) % THEMES.length];
-  try { localStorage.setItem('fui-theme', TH.id); } catch (e) {}
-  if (!from && bc) bc.postMessage({ theme: TH.id });
-  syncHash(); label();
-}
-function setStation(s) { station = STATIONS[s] ? s : 'bridge'; syncHash(); label(); }
-function syncHash() { const h = '#' + station + '-' + TH.id; if (location.hash !== h) location.hash = h; }
-function label() {
-  document.querySelector('#bTheme span').textContent = 'Theme: ' + TH.name;
-  document.querySelector('#bStation span').textContent = 'Station: ' + STATIONS[station].name;
-}
-function parseHash() {
-  const [s, t] = location.hash.slice(1).split('-');
-  if (STATIONS[s]) station = s;
-  const ti = THEMES.findIndex(x => x.id === t);
-  if (ti >= 0) TH = THEMES[ti];
-  label();
-}
-function toggleAlert() {
-  alertUntil = S.t < alertUntil ? 0 : clock() + 40;
-  if (bc) bc.postMessage({ alertUntil });
-}
-const full = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); };
-if (bc) bc.onmessage = e => {
-  if (e.data.theme) setTheme(THEMES.findIndex(x => x.id === e.data.theme), true);
-  if ('alertUntil' in e.data) alertUntil = e.data.alertUntil;
-};
-addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
-  if (k === 't') setTheme(THEMES.indexOf(TH) + (e.shiftKey ? -1 : 1));
-  else if (k === 's') setStation(SKEYS[(SKEYS.indexOf(station) + (e.shiftKey ? SKEYS.length - 1 : 1)) % SKEYS.length]);
-  else if (k === 'a') toggleAlert();
-  else if (k === 'f') full();
-  else return;
-  wake();
-});
-document.getElementById('bTheme').onclick = () => setTheme(THEMES.indexOf(TH) + 1);
-document.getElementById('bStation').onclick = () => setStation(SKEYS[(SKEYS.indexOf(station) + 1) % SKEYS.length]);
-document.getElementById('bAlert').onclick = toggleAlert;
-document.getElementById('bFull').onclick = full;
-let idleTimer;
-function wake() { document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(() => document.body.classList.add('idle'), 4000); }
-addEventListener('mousemove', wake); addEventListener('pointerdown', wake);
-addEventListener('hashchange', parseHash);
-addEventListener('resize', resize);
-
-try { const saved = localStorage.getItem('fui-theme'); const i = THEMES.findIndex(x => x.id === saved); if (i >= 0) TH = THEMES[i]; } catch (e) {}
-parseHash();
-try { initGL(); } catch (e) { gl = null; glc.replaceWith(scene); scene.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh'; }
-resize(); wake();
-
-let last = performance.now();
-function loop(ms) {
-  const dt = Math.min(.1, (ms - last) / 1000); last = ms;
-  const t = clock();
-  simStep(t, dt); logStep(t);
-  draw(dt);
-  if (gl) post(dt, ms / 1000);
-  requestAnimationFrame(loop);
-}
-document.fonts.ready.then(() => requestAnimationFrame(loop));
-}
-</script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

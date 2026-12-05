@@ -240,27 +240,50 @@ export function lights(r) {
   }
 }
 
-/* ---------- oscilloscope + spectrum ---------- */
+/* ---------- demodulator: QPSK baseband stream, constellation, carrier spectrum ---------- */
+// symbol k of channel ch is ±1; noise is keyed to sample/symbol index so it scrolls with the data instead of shimmering
+const sym = (k, ch) => (hash(k * 2 + ch + 7777) < 0.5 ? -1 : 1);
+const gauss = k => (hash(k * 3.1 + 11) + hash(k * 5.7 + 23) + hash(k * 9.3 + 41) - 1.5) * 2;
 export function scope(r) {
-  const { C, U, st } = G, t = G.now, snr = clamp(st.comms.snr / 36, 0, 1), wh = r.h * 0.6, mid = r.y + wh / 2;
+  const { C, U, st } = G, c = st.comms, lock = c.lock && c.snr > 0, wh = r.h * 0.6;
+  // noise grows as SNR falls: crisp at 30 dB, smeared near 10, barely readable at 3
+  const sig = clamp(1.4 / Math.sqrt(10 ** (Math.max(0, c.snr) / 10)), 0.06, 0.9), amp = lock ? 1 : 0, nz = lock ? sig : 0.9;
+  const cs = Math.min(wh, r.w * 0.3), tw = r.w - cs - U * 0.8, mid = r.y + wh / 2, yk = wh * 0.3;
+  // grid
   C.strokeStyle = col('dim', 0.9); C.lineWidth = 1; dash([1, U * 0.35]); C.beginPath();
-  for (let i = 0; i <= 8; i++) { const x = r.x + (r.w * i) / 8; C.moveTo(x, r.y); C.lineTo(x, r.y + wh); }
-  for (let i = 0; i <= 4; i++) { const y = r.y + (wh * i) / 4; C.moveTo(r.x, y); C.lineTo(r.x + r.w, y); }
+  for (let i = 0; i <= 8; i++) { const x = r.x + (tw * i) / 8; C.moveTo(x, r.y); C.lineTo(x, r.y + wh); }
+  for (let i = 0; i <= 4; i++) { const y = r.y + (wh * i) / 4; C.moveTo(r.x, y); C.lineTo(r.x + tw, y); }
   C.stroke(); dash();
-  const trace = (amp, ph, a, w) => {
+  // baseband: I (bright) and Q (ghost) rails, scrolling right to left at a steady symbol rate
+  const SR = 5, win = 3.2, N = 240, dts = win / N, t0 = Math.floor(G.now / dts) * dts;
+  const level = (tau, ch) => { const k = Math.floor(tau), f = tau - k, a0 = sym(k, ch), a1 = sym(k + 1, ch); return a0 + (a1 - a0) * sm(clamp((f - 0.72) / 0.28, 0, 1)); };
+  for (const [ch, a, w] of [[1, 0.3, lw(0.07)], [0, 0.95, lw(0.12)]]) {
     C.beginPath();
-    for (let i = 0; i <= 180; i++) {
-      const u = (i / 180) * 40, x = r.x + (r.w * i) / 180;
-      const sym = Math.sign(Math.sin(u * 0.8 + Math.floor(t * 6 + u * 0.13) * 1.7)); // data symbols
-      const y = mid + (Math.sin(u * 1.4 + t * 3 + ph) * 0.45 * snr * sym + n1(u * 3 + t * 11, 3 + ph) * 0.35 * (1 - snr * 0.7)) * amp * wh * 0.45;
-      i ? C.lineTo(x, y) : C.moveTo(x, y);
+    for (let k = 0; k <= N; k++) {
+      const ts = t0 - k * dts, gi = Math.round(ts / dts), x = Math.max(r.x, r.x + tw * (1 - (G.now - ts) / win));
+      const v = level(ts * SR, ch) * amp + gauss(gi * 2 + ch) * nz * 0.5, y = mid - clamp(v, -1.6, 1.6) * yk;
+      k ? C.lineTo(x, y) : C.moveTo(x, y);
     }
     C.strokeStyle = col('ink', a); C.lineWidth = w; C.stroke();
-  };
-  trace(0.6, 2, 0.3, lw(0.07)); trace(1, 0, 0.95, lw(0.12));
-  const bins = 32, by = r.y + wh + U * 0.5, bh = r.h - wh - U * 1.8, bw = r.w / bins;
+  }
+  // decision thresholds
+  C.strokeStyle = col('alt', 0.35); dash([U * 0.3, U * 0.3]); C.beginPath(); C.moveTo(r.x, mid - yk); C.lineTo(r.x + tw, mid - yk); C.moveTo(r.x, mid + yk); C.lineTo(r.x + tw, mid + yk); C.stroke(); dash();
+  // constellation: the last few dozen symbols as I/Q points, newest brightest
+  const qx = r.x + r.w - cs / 2, qy = r.y + wh / 2, qs = cs * 0.27;
+  C.strokeStyle = col('dim', 0.9); C.lineWidth = 1; C.strokeRect(qx - cs / 2, qy - cs / 2, cs, cs);
+  C.beginPath(); C.moveTo(qx - cs / 2, qy); C.lineTo(qx + cs / 2, qy); C.moveTo(qx, qy - cs / 2); C.lineTo(qx, qy + cs / 2); C.stroke();
+  const kNow = Math.floor(G.now * SR), M = 64, dot = Math.max(1.5, U * 0.14);
+  for (let j = 0; j < M; j++) {
+    const k = kNow - j, I = sym(k, 0) * amp + gauss(k * 4 + 1) * nz * 0.6, Q = sym(k, 1) * amp + gauss(k * 4 + 3) * nz * 0.6;
+    C.fillStyle = col(j === 0 ? 'hi' : 'ink', j === 0 ? 1 : 0.85 * (1 - j / M) + 0.1);
+    C.fillRect(qx + clamp(I, -1.8, 1.8) * qs - dot, qy - clamp(Q, -1.8, 1.8) * qs - dot, dot * 2, dot * 2);
+  }
+  text(lock ? 'QPSK' : 'NO LOCK', qx - cs / 2 + U * 0.25, qy - cs / 2 + U * 0.2, U * 0.5, col(lock ? 'ink' : 'warn', lock ? 0.6 : 0.6 + 0.4 * blink(2)), 'left', 'top');
+  // spectrum: carrier centred, occupied bandwidth follows the data rate, noise floor rises with SNR loss
+  const bins = 32, by = r.y + wh + U * 0.5, bh = r.h - wh - U * 1.8, bw = r.w / bins, half = 1.5 + (c.rate / 22e6) * 4, floorN = 0.08 + 0.25 * (1 - clamp(c.snr / 36, 0, 1));
   for (let i = 0; i < bins; i++) {
-    const v = clamp(0.1 + 0.3 * Math.abs(f1(i * 0.37 + t * 1.5, 5)) * (1 + st.rad.storm) + snr * 0.75 * Math.exp(-((i - 12) ** 2) / 5), 0, 1);
+    const d = (i - (bins - 1) / 2) / half, shape = lock ? clamp(c.snr / 36, 0.1, 1) * 0.62 / (1 + d ** 6) : 0;
+    const v = clamp(floorN + 0.18 * Math.abs(f1(i * 0.37 + G.now * 1.5, 5)) * (1 + st.rad.storm) + shape, 0, 1);
     const segs = 8, lit = Math.round(v * segs);
     for (let s = 0; s < segs; s++) { C.fillStyle = col(s >= 6 ? 'warn' : 'ink', s < lit ? 0.9 : 0.08); C.fillRect(r.x + i * bw + 1, by + bh - ((s + 1) * bh) / segs + 1, bw - 2, bh / segs - 2); }
   }

@@ -216,17 +216,89 @@ export function header(x, y, w, h, stationName, info) {
   text(st.name, x, mid - U * 0.15, U * 1.45, col('hi'), 'left', 'middle', 'title', 700);
   const nw = measure(st.name, U * 1.45, 'title', 700);
   text(`${st.reg} // ${stationName}`, x + nw + U, mid - U * 0.15, U * 0.85, col('ink', 0.7), 'left', 'middle');
-  text(`${G.sys.full} · ${st.mode}`, x, mid + U * 1.15, U * 0.6, col('ink', 0.5), 'left', 'middle');
   const cond = st.cond === 'red' ? 'Condition red' : st.cond === 'yellow' ? 'Condition yellow' : 'Condition green', ck = st.cond === 'red' ? 'danger' : st.cond === 'yellow' ? 'warn' : 'ink';
-  const sw = measure(cond, U * 1.0, 'ui', 600) + U * 2.6, sx = x + w / 2 - sw / 2, on = st.cond !== 'red' || blink(1.2);
-  const solid = st.cond === 'red' && on;
+  // off green, the capsule gains a second line saying why, with a live figure
+  const why = condReason(st), csz = why ? U * 0.85 : U * 1.0, ww = why ? Math.min(measure(why, U * 0.6), U * 26) : 0;
+  const sw = Math.max(measure(cond, csz, 'ui', 600), ww) + U * 2.6, sx = x + w / 2 - sw / 2, on = st.cond !== 'red' || blink(1.2);
+  const solid = st.cond === 'red' && on, tc = solid ? col('bg') : col(ck === 'ink' ? 'hi' : ck);
   C.fillStyle = col(ck, solid ? 1 : 0.16); C.fillRect(sx, mid - U * 0.95, sw, U * 1.9);
   C.strokeStyle = col(ck); C.lineWidth = Math.max(1, U * 0.1); C.strokeRect(sx, mid - U * 0.95, sw, U * 1.9);
-  text(cond, x + w / 2, mid + U * 0.05, U * 1.0, solid ? col('bg') : col(ck === 'ink' ? 'hi' : ck), 'center', 'middle', 'ui', 600);
+  if (why) {
+    text(cond, x + w / 2, mid - U * 0.3, csz, tc, 'center', 'middle', 'ui', 600);
+    fitText(why, x + w / 2, mid + U * 0.5, U * 0.6, ww, solid ? col('bg') : col(ck, 0.85), 'center', 'middle');
+  } else text(cond, x + w / 2, mid + U * 0.05, csz, tc, 'center', 'middle', 'ui', 600);
   const met = st.met, metS = `MET ${String(Math.floor(met / 86400)).padStart(3, '0')}:${pad2((met / 3600) % 24)}:${pad2((met / 60) % 60)}:${pad2(met % 60)}`;
   text(`${metS}   ${clockStr()}`, x + w, mid - U * 0.15, U * 0.95, col('ink', 0.9), 'right', 'middle', 'num');
   text(info, x + w, mid + U * 1.15, U * 0.55, col('ink', 0.45), 'right', 'middle');
   C.fillStyle = col('dim'); C.fillRect(x, y + h - 1, w, Math.max(1, U * 0.08));
+  const j = jumpInfo(st);
+  let jw = 0;
+  if (j) {
+    // jump strip in the space between the condition capsule and the clock
+    const rw = Math.max(measure(`${metS}   ${clockStr()}`, U * 0.95, 'num'), measure(info, U * 0.55));
+    const gx0 = sx + sw + U * 1.5, gx1 = x + w - rw - U * 1.5; jw = Math.min(gx1 - gx0, U * 26);
+    if (jw >= U * 14) jumpStrip(j, gx0 + (gx1 - gx0 - jw) / 2, mid - U * 0.95, jw, U * 1.9);
+    else { fitText(`FTL ${JSTEPS[j.i]} · ${j.read}`, x, mid + U * 1.15, U * 0.7, sx - x - U, col(j.hot ? 'warn' : 'hi', j.a), 'left', 'middle', 'num'); }
+    jumpRule(j, x, y + h, w);
+  }
+  if (!j || jw >= U * 14) fitText(`${G.sys.full} · ${st.mode}`, x, mid + U * 1.15, U * 0.6, sx - x - U, col('ink', 0.5), 'left', 'middle');
+}
+
+/* ---------- condition reason: one line on what raised the alert, with a live number ---------- */
+function condReason(st) {
+  if (st.cond === 'green') return null;
+  const w = st.why || { k: 'manual' }, k = w.id && st.contacts.find(c => c.id === w.id), km = k ? ` · ${fmtNum(Math.hypot(k.x, k.y) * RADAR_KM, 0)} KM` : '';
+  switch (w.k) {
+    case 'contact': return `Unidentified contact ${w.id}${km}`;
+    case 'hostile': return `Hostile ${w.id} engaging${km} · shields ${Math.round(st.shld.str)}%`;
+    case 'breakoff': return k ? `${w.id} breaking off${km} · hull ${st.hull.integ.toFixed(1)}%` : `Standing down · hull ${st.hull.integ.toFixed(1)}%`;
+    case 'storm': return `Ion storm · ${st.comms.degrade ? 'comms degraded · ' : ''}shields ${Math.round(st.shld.str)}%`;
+    case 'fault': return `${st.cool.tripB ? 'Coolant pump B trip' : 'Coolant recovery'} · first wall ${Math.round(st.rx.wallT)} K${st.rx.setback ? ' · setback' : ''}`;
+    default: return st.cond === 'red' ? `Manual alert · shields ${Math.round(st.shld.str)}%` : 'Manual caution';
+  }
+}
+
+/* ---------- jump indicator: shown in every station's header while the FTL sequence runs ---------- */
+const JSTEPS = ['PLOT', 'SPOOL', 'JUMP', 'ARRIVE', 'FIX'];
+function jumpInfo(st) {
+  const s = st.scn; if (s.id !== 'jump') return null;
+  const f = st.ftl, i = s.i, cd = st.countdown;
+  let p = 1, read, prog = 1, hot = false, a = 1;
+  if (i === 0) { p = clamp(s.t / s.d, 0, 1); prog = p * 0.08; read = 'PLOTTING'; }
+  else if (i === 1) {
+    if (cd) { const left = Math.max(0, cd.at - st.t); p = 0.8 + 0.2 * clamp(1 - left / 10, 0, 1); read = `T-${left.toFixed(1).padStart(4, '0')}`; hot = true; }
+    else { p = clamp(f.cap / 100, 0, 1) * 0.8; read = `CHG ${String(Math.floor(f.cap)).padStart(2, '0')}%`; }
+    prog = 0.08 + 0.92 * p;
+  }
+  else if (i === 2) { read = 'JUMPING'; hot = true; }
+  else if (i === 3) read = 'ARRIVED';
+  else { read = 'POSITION FIX'; a = clamp(1 - (s.t - 6) / 2, 0, 1); }
+  if (a <= 0) return null;
+  return { i, p, prog, read, hot, a, fresh: s.i === 0 && s.t < 2 };
+}
+function jumpStrip(j, x, y, w, h) {
+  const { C, U } = G, k = j.hot ? 'warn' : 'ink', a = j.a, flash = (j.fresh || j.i === 2) && blink(3);
+  C.fillStyle = col(k, (flash ? 0.3 : 0.1) * a); C.fillRect(x, y, w, h);
+  C.strokeStyle = col(k, a); C.lineWidth = Math.max(1, U * 0.1); C.strokeRect(x, y, w, h);
+  const pad = U * 0.6, ty = y + h * 0.37;
+  text(`FTL ${JSTEPS[j.i]}`, x + pad, ty, U * 0.85, col(j.hot ? 'warn' : 'hi', a), 'left', 'middle', 'ui', 600);
+  const blinkOff = j.hot && j.i === 1 && !blink(2);
+  text(j.read, x + w - pad, ty, U * 0.95, col(j.hot ? 'warn' : 'hi', blinkOff ? a * 0.45 : a), 'right', 'middle', 'num');
+  // one pip per step; the current one fills with its progress
+  const py = y + h * 0.7, ph = U * 0.3, n = JSTEPS.length, pg = U * 0.25, pw = (w - pad * 2 - pg * (n - 1)) / n;
+  for (let i = 0; i < n; i++) {
+    const px = x + pad + i * (pw + pg);
+    C.fillStyle = col('dim', 0.7 * a); C.fillRect(px, py, pw, ph);
+    const fill = i < j.i ? 1 : i === j.i ? j.p : 0;
+    if (fill > 0) { C.fillStyle = col(i === j.i ? (j.hot ? 'warn' : 'hi') : 'ink', (i === j.i ? 1 : 0.6) * a); C.fillRect(px, py, pw * fill, ph); }
+  }
+}
+// The header rule doubles as a progress bar toward the jump, so even a narrow screen shows it.
+function jumpRule(j, x, y, w) {
+  const { C, U } = G, a = j.a, th = Math.max(2, U * 0.16), fw = w * j.prog;
+  const k = j.hot ? 'warn' : 'ink', on = j.i !== 2 || blink(4);
+  C.fillStyle = col(k, (on ? 0.85 : 0.3) * a); C.fillRect(x, y - th, fw, th);
+  if (j.i <= 1 && fw > 0) { C.fillStyle = col('hi', a); C.fillRect(x + fw - U * 0.8, y - th * 1.5, U * 0.8, th * 1.5); }
 }
 
 // Two-line header for phones and other narrow screens: ship and condition on top, station and clock below.
@@ -241,6 +313,10 @@ function headerNarrow(x, y, w, h, stationName) {
   const met = st.met, metS = `MET ${String(Math.floor(met / 86400)).padStart(3, '0')}:${pad2((met / 3600) % 24)}:${pad2((met / 60) % 60)}:${pad2(met % 60)}`;
   const mw = measure(metS, U * 0.75, 'num');
   text(metS, x + w, bot, U * 0.75, col('ink', 0.85), 'right', 'middle', 'num');
-  fitText(`${st.reg} // ${stationName}`, x, bot, U * 0.75, w - mw - U, col('ink', 0.7), 'left', 'middle');
+  const j = jumpInfo(st), why = condReason(st);
+  if (why) fitText(why, x, bot, U * 0.75, w - mw - U, col(ck), 'left', 'middle');
+  else if (j) fitText(`FTL ${JSTEPS[j.i]} · ${j.read}`, x, bot, U * 0.75, w - mw - U, col(j.hot ? 'warn' : 'hi', j.hot && j.i === 1 && !blink(2) ? 0.45 * j.a : j.a), 'left', 'middle', 'num');
+  else fitText(`${st.reg} // ${stationName}`, x, bot, U * 0.75, w - mw - U, col('ink', 0.7), 'left', 'middle');
   C.fillStyle = col('dim'); C.fillRect(x, y + h - 1, w, Math.max(1, U * 0.08));
+  if (j) jumpRule(j, x, y + h, w);
 }

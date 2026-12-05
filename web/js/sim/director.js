@@ -4,7 +4,8 @@ import { R, wrapDeg, clamp, fmtNum, TAU } from '../util.js';
 import { say, system, newContact, hit, circularise, AU, MAX_THRUST } from './ship.js';
 import { getPlanet, planetLabel, makeSystem } from './galaxy.js';
 
-const setCond = (st, c) => { if (st.cond !== c) { st.cond = c; } };
+// why: what raised the condition ({ k: kind, id?: contact }), so every station's header can say it
+const setCond = (st, c, why = null) => { st.cond = c; st.why = c === 'green' ? null : why || st.why || { k: 'manual' }; };
 const count = (st, label, sec) => { st.countdown = { label, at: st.t + sec }; };
 const slewTo = (st, h, p = st.att.cmdP) => { st.att.cmdH = wrapDeg(h); st.att.cmdP = p; st.att.slew = true; };
 const slewDone = st => !st.att.slew;
@@ -72,19 +73,19 @@ export const SCENARIOS = {
 
   contact: { name: 'Unknown contact', w: 3, ok: st => st.nav.mode === 'cruise', steps: [
     { d: 10, enter(st, s) { const k = newContact('UNKNOWN', true); k.vx = -k.x * 0.006; k.vy = -k.y * 0.006; st.contacts.push(k); s.data.id = k.id;
-      st.mode = 'CONTACT'; setCond(st, 'yellow'); st.shld.set = 45;
+      st.mode = 'CONTACT'; setCond(st, 'yellow', { k: 'contact', id: k.id }); st.shld.set = 45;
       say(st, 'SENSORS', `new contact ${k.id}, bearing ${String(Math.round(wrapDeg(Math.atan2(k.y, k.x) / TAU * 360 + 90))).padStart(3, '0')}, unidentified`, 1); } },
     { d: 14, enter(st) { say(st, 'SENSORS', 'drive signature does not match registry', 1); say(st, 'COMMS', 'hailing on all bands'); st.comms.tx = 1; } },
     { d: 1, enter(st, s) { s.data.hostile = s.data.force || R() < 0.45; } },
     { d: 1, enter(st, s) { if (!s.data.hostile) { s.skip = 4; } } },
     // hostile branch
-    { d: 6, enter(st, s) { setCond(st, 'red'); st.mode = 'RED ALERT'; st.shld.set = 100; const k = st.contacts.find(c => c.id === s.data.id); if (k) { k.thr = 1; k.chase = 0.35; }
+    { d: 6, enter(st, s) { setCond(st, 'red', { k: s.data.force ? 'manual' : 'hostile', id: s.data.id }); st.mode = 'RED ALERT'; st.shld.set = 100; const k = st.contacts.find(c => c.id === s.data.id); if (k) { k.thr = 1; k.chase = 0.35; }
       say(st, 'CIC', '!! CONDITION RED !!', 2); say(st, 'DEFENSE', 'shields to full, point defence armed', 2); say(st, 'REACTOR', 'emergency output authorised', 1); } },
     { d: 34, enter(st) { slewTo(st, st.att.hdg + R.range(60, 120) * (R() < 0.5 ? -1 : 1), R.range(-15, 15)); st.eng.cmd = 2400; st.nav.burnDir = 1; say(st, 'HELM', 'evasive pattern three', 1); },
       tick(st, dt, s) { s.data.h = (s.data.h || 2) - dt; if (s.data.h <= 0) { s.data.h = R.range(2.5, 6); hit(st, 1); }
         s.data.e = (s.data.e || 8) - dt; if (s.data.e <= 0) { s.data.e = 9; slewTo(st, st.att.hdg + R.range(40, 100) * (R() < 0.5 ? -1 : 1), R.range(-15, 15)); } } },
     { d: 12, enter(st, s) { st.eng.cmd = 0; const k = st.contacts.find(c => c.id === s.data.id); if (k) { k.chase = 0; k.vx = k.x * 0.03; k.vy = k.y * 0.03; }
-      setCond(st, 'yellow'); st.mode = 'STAND DOWN'; say(st, 'CIC', `contact ${s.data.id} breaking off`, 1); say(st, 'DAMAGE', `report: hull ${st.hull.integ.toFixed(1)}%, shields ${st.shld.str.toFixed(0)}%`, 1); } },
+      setCond(st, 'yellow', { k: 'breakoff', id: s.data.id }); st.mode = 'STAND DOWN'; say(st, 'CIC', `contact ${s.data.id} breaking off`, 1); say(st, 'DAMAGE', `report: hull ${st.hull.integ.toFixed(1)}%, shields ${st.shld.str.toFixed(0)}%`, 1); } },
     { d: 1, enter(st, s) { s.skip = 2; } },
     // friendly branch
     { d: 10, enter(st, s) { const k = st.contacts.find(c => c.id === s.data.id), nm = R.pick(['Hesper Vale', 'Long Margin', 'Ostrava Queen', 'Patient Ox', 'Cassia Run', 'Iron Lantern']);
@@ -95,7 +96,7 @@ export const SCENARIOS = {
 
   storm: { name: 'Ion storm', w: 2, ok: st => st.nav.mode === 'cruise', steps: [
     { d: 10, enter(st) { st.mode = 'ION STORM'; say(st, 'SCI', 'charged particle flux rising, 4× background', 1); st.env.storm = 0.3; st.env.nebula = 0.4; } },
-    { d: 8, enter(st) { setCond(st, 'yellow'); st.shld.set = 70; st.env.storm = 1; st.env.nebula = 1; say(st, 'CIC', 'condition yellow, ion storm', 1); say(st, 'DEFENSE', 'shields to 70%'); } },
+    { d: 8, enter(st) { setCond(st, 'yellow', { k: 'storm' }); st.shld.set = 70; st.env.storm = 1; st.env.nebula = 1; say(st, 'CIC', 'condition yellow, ion storm', 1); say(st, 'DEFENSE', 'shields to 70%'); } },
     { d: () => R.range(45, 70), enter(st) { st.comms.degrade = 14; say(st, 'COMMS', 'link degraded, dropping to low rate', 1); },
       tick(st, dt, s) { s.data.g = (s.data.g || 3) - dt; if (s.data.g <= 0) { s.data.g = R.range(1.5, 5); st.fx.glitch = R.range(0.4, 1); if (R() < 0.3) say(st, 'DATA', `single-event upset, bank ${R.int(0, 7)}, corrected`, 1); } } },
     { d: 12, enter(st) { st.env.storm = 0.2; st.env.nebula = 0.3; st.comms.degrade = 0; say(st, 'SCI', 'flux falling, storm front passing aft'); } },
@@ -141,7 +142,7 @@ export const SCENARIOS = {
   ] },
 
   fault: { name: 'Coolant fault', w: 1.5, ok: st => st.nav.mode === 'cruise', steps: [
-    { d: 8, enter(st) { st.cool.tripB = true; st.rx.excursion = 34; st.mode = 'ENG FAULT'; setCond(st, 'yellow');
+    { d: 8, enter(st) { st.cool.tripB = true; st.rx.excursion = 34; st.mode = 'ENG FAULT'; setCond(st, 'yellow', { k: 'fault' });
       say(st, 'ENG', 'MASTER CAUTION: coolant pump B trip', 1); say(st, 'ENG', 'pump A to full, monitoring first wall', 1); } },
     { d: 28, tick(st, dt, s) { if (st.rx.setback && !s.data.sb) { s.data.sb = 1; say(st, 'REACTOR', `automatic power setback, first wall ${Math.round(st.rx.wallT)} K`, 1); } } },
     { d: 16, enter(st) { say(st, 'ENG', 'pump B breaker reset, restart sequence'); st.cool.tripB = false; st.rx.excursion = 8; } },
@@ -196,7 +197,7 @@ export function direct(st, dt) {
 export function command(st, c) {
   if (c === 'alert') {
     if (st.cond === 'red') { start(st, 'cruise'); say(st, 'CIC', 'stand down, condition green'); return; }
-    if (st.nav.mode !== 'cruise') { setCond(st, 'red'); say(st, 'CIC', '!! CONDITION RED !! (manual)', 2); return; }
+    if (st.nav.mode !== 'cruise') { setCond(st, 'red', { k: 'manual' }); say(st, 'CIC', '!! CONDITION RED !! (manual)', 2); return; }
     start(st, 'contact', { force: true });
     st.scn.t = 0; enterStep(st, SCENARIOS.contact, 4);
     return;

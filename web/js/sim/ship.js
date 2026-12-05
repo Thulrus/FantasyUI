@@ -26,7 +26,7 @@ export function createState(seed = R.int(1, 999999)) {
   const st = {
     v: 2, t: 0, met: 62 * 86400 + R.range(0, 86400), name: 'ISV Kestrel', reg: 'NCV-0417',
     sysSeed: seed, visited: [], jumps: 3,
-    cond: 'green', mode: 'CRUISE', scn: { id: 'cruise', i: 0, t: 0, d: 40, data: {} }, next: null,
+    cond: 'green', why: null, mode: 'CRUISE', scn: { id: 'cruise', i: 0, t: 0, d: 40, data: {} }, next: null,
     nav: { mode: 'cruise', speed: 47.8 + R.range(-6, 6), accel: 0, distKm: R.range(1.2, 3.4) * AU, target: sys.target, propKg: 184200, massKg: 820000, isp: 31200, alt: 0, vInf: 0,
       orb: { a: 0, e: 0, inc: 0.9, M: 0, lon0: 0, lon: 0, lat: 0 }, burnDir: 1, refStarAU: R.range(0.8, 2.4) },
     att: { hdg: 41, pitch: 2.1, roll: 0, rh: 0.004, rp: -0.003, rr: 0.002, cmdH: 41, cmdP: 2.1, cmdR: 0, slew: false, pulses: 182344, rcsKg: 1840.5 },

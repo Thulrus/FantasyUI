@@ -1,5 +1,7 @@
 # FantasyUI
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-5cff93.svg)](LICENSE)
+
 **A retro-futuristic starship console for your monitors. It runs in the browser, with nothing to install.**
 
 ### ▶ [Launch it: thulrus.github.io/FantasyUI](https://thulrus.github.io/FantasyUI/)
@@ -148,3 +150,10 @@ docs/screenshots/       images for this README
 FantasyUI started as a Python/PyQt6 desktop app. That version is no longer maintained; it's
 still in the git history at commit
 [`cad46f7`](https://github.com/thulrus/FantasyUI/tree/cad46f7) if you want to look at it.
+
+## License
+
+FantasyUI is released under the [MIT License](LICENSE). Use it for anything you like,
+commercial projects included: streams, films, games, installations, your own forks. The only
+condition is that you keep the copyright and license notice with any copy of the code. A
+credit line and a link back to this repo are always appreciated.

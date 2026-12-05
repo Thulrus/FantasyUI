@@ -39,6 +39,22 @@ theme (for example `#helm-noir` or `#eng-amber`), so you can bookmark one link p
 | ![Comms, Neon noir theme](docs/screenshots/comms-noir.jpg) **Comms** (Neon noir): spectrogram, demodulator, link budget, message decoder | ![Tactical, Amber theme, at red alert](docs/screenshots/tactical-amber.jpg) **Tactical** (Amber): radar, target analysis, shields, defence |
 | ![Life support, Origin theme](docs/screenshots/life-origin.jpg) **Life support** (Origin): crew heartbeats, CO₂ scrubber cycle, O₂, atmosphere | **Bridge** (top of page): a bit of everything, the one to put on your main screen |
 
+### Any screen size
+
+Each station has a separate layout for each shape and size of screen, and the window picks one
+automatically (it switches live when you resize or rotate):
+
+| Screen | Layout |
+| --- | --- |
+| Phone or tablet held upright | Panels stacked in a column, only the most important ones |
+| Phone held sideways, small windows | Three or four big panels |
+| Ordinary monitors (4:3 to 16:9) | The standard layout |
+| Big 16:9 screens (4K at 100% scaling) | More panels: extra readouts, charts and the ship's log |
+| Ultrawide (21:9) | Wider layout with extra panels down the side |
+| Super-wide (32:9) | Two screens' worth of panels side by side |
+
+On a touch screen, tap to show the hint, then tap again to open the menu.
+
 ## Themes
 
 Every station works in every theme. Each theme has its own typefaces, panel frames, digit
@@ -123,7 +139,7 @@ web/
   js/widgets/           radar, maps, viewscreen, gauges, charts, log…
   js/gfx/               canvas helpers and the WebGL CRT pass
   js/themes.js          the six themes
-  js/stations.js        the eight station layouts
+  js/stations.js        the eight stations, with a layout per screen size
   js/sync.js            multi-window sync
 docs/screenshots/       images for this README
 .github/workflows/      GitHub Pages deploy

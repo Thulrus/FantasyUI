@@ -205,6 +205,7 @@ export function decoder(r) {
 
 /* ---------- header ---------- */
 export function header(x, y, w, h, stationName, info) {
+  if (w < G.U * 64) return headerNarrow(x, y, w, h, stationName);
   const { C, U, st, tel } = G, mid = y + h / 2;
   text(st.name, x, mid - U * 0.15, U * 1.45, col('hi'), 'left', 'middle', 'title', 700);
   const nw = measure(st.name, U * 1.45, 'title', 700);
@@ -219,5 +220,21 @@ export function header(x, y, w, h, stationName, info) {
   const met = st.met, metS = `MET ${String(Math.floor(met / 86400)).padStart(3, '0')}:${pad2((met / 3600) % 24)}:${pad2((met / 60) % 60)}:${pad2(met % 60)}`;
   text(`${metS}   ${clockStr()}`, x + w, mid - U * 0.15, U * 0.95, col('ink', 0.9), 'right', 'middle', 'num');
   text(info, x + w, mid + U * 1.15, U * 0.55, col('ink', 0.45), 'right', 'middle');
+  C.fillStyle = col('dim'); C.fillRect(x, y + h - 1, w, Math.max(1, U * 0.08));
+}
+
+// Two-line header for phones and other narrow screens: ship and condition on top, station and clock below.
+function headerNarrow(x, y, w, h, stationName) {
+  const { C, U, st } = G, top = y + h * 0.3, bot = y + h * 0.78;
+  const cond = st.cond === 'red' ? 'Cond red' : st.cond === 'yellow' ? 'Cond yellow' : 'Cond green', ck = st.cond === 'red' ? 'danger' : st.cond === 'yellow' ? 'warn' : 'ink';
+  const sw = measure(cond, U * 0.85, 'ui', 600) + U * 1.6, sx = x + w - sw, on = st.cond !== 'red' || blink(1.2), solid = st.cond === 'red' && on;
+  C.fillStyle = col(ck, solid ? 1 : 0.16); C.fillRect(sx, top - U * 0.8, sw, U * 1.6);
+  C.strokeStyle = col(ck); C.lineWidth = Math.max(1, U * 0.1); C.strokeRect(sx, top - U * 0.8, sw, U * 1.6);
+  text(cond, sx + sw / 2, top + U * 0.05, U * 0.85, solid ? col('bg') : col(ck === 'ink' ? 'hi' : ck), 'center', 'middle', 'ui', 600);
+  fitText(st.name, x, top, U * 1.3, w - sw - U, col('hi'), 'left', 'middle', 'title', 700);
+  const met = st.met, metS = `MET ${String(Math.floor(met / 86400)).padStart(3, '0')}:${pad2((met / 3600) % 24)}:${pad2((met / 60) % 60)}:${pad2(met % 60)}`;
+  const mw = measure(metS, U * 0.75, 'num');
+  text(metS, x + w, bot, U * 0.75, col('ink', 0.85), 'right', 'middle', 'num');
+  fitText(`${st.reg} // ${stationName}`, x, bot, U * 0.75, w - mw - U, col('ink', 0.7), 'left', 'middle');
   C.fillStyle = col('dim'); C.fillRect(x, y + h - 1, w, Math.max(1, U * 0.08));
 }

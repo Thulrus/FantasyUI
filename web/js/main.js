@@ -6,7 +6,7 @@ import { Telemetry } from './sim/telemetry.js';
 import { Sync } from './sync.js';
 import { Post } from './gfx/post.js';
 import { G, frame } from './gfx/draw.js';
-import { STATIONS, STATION_KEYS } from './stations.js';
+import { STATIONS, STATION_KEYS, LAYOUTS, pickLayout } from './stations.js';
 import { header, LOG } from './widgets/systems.js';
 import { Sound } from './audio.js';
 import { rgba, hash, clamp, wrapDeg } from './util.js';
@@ -19,7 +19,7 @@ let st = createState();
 const tel = new Telemetry();
 const sound = new Sound();
 let station = 'bridge', TH = themeById(store.get('theme', 'phosphor'));
-let quality = store.get('quality', 2), shipName = store.get('ship', 'ISV Kestrel');
+let quality = store.get('quality', 2), shipName = store.get('ship', 'ISV Kestrel'), layout = 'standard';
 G.quality = quality;
 
 // warm-up: run the ship for two minutes so charts and the log open mid-flight
@@ -67,9 +67,14 @@ function initPost() {
 initPost();
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2), cw = innerWidth, ch = innerHeight;
-  const budget = quality >= 2 ? 4.2e6 : 2.2e6, sc = Math.min(dpr, Math.sqrt(budget / (cw * ch)));
+  layout = pickLayout(cw, ch);
+  // pixel budget: big layouts (4K, ultrawide) get more so their smaller text stays sharp
+  const big = layout === 'large' || layout === 'wide' || layout === 'ultra';
+  const budget = quality >= 2 ? (big ? 6e6 : 4.2e6) : 2.2e6, sc = Math.min(dpr, Math.sqrt(budget / (cw * ch)));
   G.W = scene.width = glc.width = Math.round(cw * sc); G.H = scene.height = glc.height = Math.round(ch * sc);
-  G.U = Math.max(7, Math.min(G.W / 112, G.H / 63));
+  // unit size from the layout's design grid, but never below 8 CSS px so text stays readable on phones
+  const [uw, uh] = LAYOUTS[layout].u;
+  G.U = Math.max(7, 8 * sc, Math.min(G.W / uw, G.H / uh));
   if (post) post.resize(G.W, G.H);
   const raw = !post || quality === 0;
   glc.style.display = raw ? 'none' : 'block';
@@ -89,8 +94,8 @@ function render(ms) {
   if (TH.rain) backdropNoir();
   const m = U * (1.1 + TH.fx.curve * 15), hh = U * 3.4, gap = U * 0.7;
   header(m, m * 0.55, W - m * 2, hh, STATIONS[station].name, `${sync.role === 'follower' ? 'LINKED' : sync.role === 'leader' ? 'SHIP COMPUTER' : 'STANDALONE'} · ${sync.windows} WIN · ${Math.round(fps)} FPS`);
-  const gx = m, gy = m * 0.55 + hh + gap, gw = W - m * 2, gh = H - gy - m * 0.75, cw = (gw + gap) / 12, rh = (gh + gap) / 8;
-  for (const [fn, x, y, w, h, title, arg] of STATIONS[station].p) {
+  const L = LAYOUTS[layout], gx = m, gy = m * 0.55 + hh + gap, gw = W - m * 2, gh = H - gy - m * 0.75, cw = (gw + gap) / L.cols, rh = (gh + gap) / L.rows;
+  for (const [fn, x, y, w, h, title, arg] of STATIONS[station].layouts[layout]) {
     const r = frame(gx + x * cw, gy + y * rh, w * cw - gap, h * rh - gap, title);
     try { C.save(); fn(r, arg); C.restore(); } catch (e) { C.restore(); if (!errOnce.has(fn.name)) { errOnce.add(fn.name); console.error(fn.name, e); } }
   }
@@ -185,6 +190,11 @@ addEventListener('keydown', e => {
 let idle;
 function wake() { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3500); }
 addEventListener('mousemove', wake); addEventListener('pointerdown', wake);
+// touch screens have no keys: a tap while the hint is showing opens the menu (when idle, the first tap just shows the hint)
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' || !menu.hidden || document.body.classList.contains('idle') || e.target.closest('#menu,#hint')) return;
+  openMenu(true);
+});
 addEventListener('resize', resize);
 addEventListener('hashchange', () => { parseHash(); setTheme(TH.id, true); });
 $('#hint').addEventListener('click', () => openMenu(true));

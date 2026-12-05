@@ -20,6 +20,8 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 #hint kbd{font:inherit;border:1px solid var(--dim);padding:1px 5px;margin:0 4px 0 10px;color:var(--ink)}
 #hint kbd:first-child{margin-left:0}
 body.idle #hint,body.menu-open #hint{opacity:0;pointer-events:none}
+#hint .tap{display:none}
+@media (hover:none) and (pointer:coarse){#hint .kb{display:none}#hint .tap{display:inline}}
 #menu{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:3vh 3vw;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(6px) saturate(1.2);-webkit-backdrop-filter:blur(6px);overflow:auto}
 #menu[hidden]{display:none}
 .mc{width:min(1180px,100%);max-height:100%;overflow:auto;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--dim);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent),0 0 80px color-mix(in srgb,var(--ink) 18%,transparent);padding:clamp(18px,3vw,40px);font:15px/1.45 var(--font),ui-monospace,monospace;color:var(--ink)}
@@ -66,7 +68,7 @@ input#shipName:focus{outline:none;border-color:var(--ink)}
 <body>
 <div id="boot">WARMING UP REACTOR…</div>
 <canvas id="gl" aria-label="Starship console display"></canvas>
-<button id="hint" type="button"><kbd>Esc</kbd>menu<kbd>S</kbd>station<kbd>T</kbd>theme<kbd>F</kbd>fullscreen</button>
+<button id="hint" type="button"><span class="kb"><kbd>Esc</kbd>menu<kbd>S</kbd>station<kbd>T</kbd>theme<kbd>F</kbd>fullscreen</span><span class="tap">Tap for the menu</span></button>
 
 <div id="menu" hidden>
   <div class="mc" role="dialog" aria-modal="true" aria-labelledby="mt">

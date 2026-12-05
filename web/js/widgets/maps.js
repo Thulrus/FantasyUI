@@ -24,7 +24,8 @@ export function sysmap(r) {
   C.setLineDash([2, U * 0.35]); C.strokeStyle = col('ink', 0.4); C.lineWidth = lw(0.06); C.beginPath();
   for (const p of sys.planets) { const rr = sc(p.a); C.moveTo(cx + rr, cy); C.ellipse(cx, cy, rr, rr * sq, 0, 0, TAU); }
   C.stroke(); C.setLineDash([]);
-  const pos = p => { const a = p.phase + t * 0.02 / p.period; return [cx + Math.cos(a) * sc(p.a), cy + Math.sin(a) * sc(p.a) * sq]; };
+  // slow, stately orbits: inner worlds used to lap the star every few seconds and drag our track around with them
+  const pos = p => { const a = p.phase + t * Math.min(0.006, 0.004 / Math.sqrt(p.period)); return [cx + Math.cos(a) * sc(p.a), cy + Math.sin(a) * sc(p.a) * sq]; };
   for (const p of sys.planets) {
     const [x, y] = pos(p), rad = U * (p.type === 'gas' ? 0.55 : 0.35), vis = st.visited.includes(p.id);
     C.fillStyle = col(vis ? 'dim' : 'ink'); C.beginPath(); C.arc(x, y, rad, 0, TAU); C.fill();

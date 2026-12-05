@@ -1,5 +1,5 @@
 // Instruments: charts, readouts, gauges, attitude, annunciators, comms scopes, sequencer.
-import { G, col, lw, text, clip, measure, bigNum, numWidth, spark, trendArrow, blink, statusCol, fitText, dash } from '../gfx/draw.js';
+import { G, col, lw, text, clip, measure, bigNum, numWidth, spark, trendArrow, blink, statusCol, fitText, dash, phase } from '../gfx/draw.js';
 import { TAU, DEG, clamp, lerp, f1, f2, n1, hash, fmtNum, rgba, sm, wrapDeg, angDiff } from '../util.js';
 import { getPlanet, planetLabel } from '../sim/galaxy.js';
 import { MAX_THRUST } from '../sim/ship.js';
@@ -232,8 +232,9 @@ export function annun(r) {
 export function lights(r) {
   const { C, U, st } = G, cell = U * 1.3, cols = Math.max(1, Math.floor(r.w / cell)), rows = Math.max(1, Math.floor(r.h / cell));
   const ox = r.x + (r.w - cols * cell) / 2, oy = r.y + (r.h - rows * cell) / 2, load = st.bus.load / 60, al = st.cond === 'red' ? 0.08 : 0;
+  const ph = phase('lights', 0.25 + load * 0.3);
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const v = (f2(i * 0.33, j * 0.33 + G.now * (0.25 + load * 0.3), 3) + 1) / 2 + al;
+    const v = (f2(i * 0.33, j * 0.33 + ph, 3) + 1) / 2 + al;
     const [ck, a] = v < 0.55 ? ['dim', 0.35] : v < 0.66 ? ['ink', 0.75] : v < 0.77 ? ['warn', 0.9] : ['danger', 1];
     C.fillStyle = col(ck, a); C.fillRect(ox + i * cell + 2, oy + j * cell + 2, cell - 4, cell - 4);
   }
@@ -307,11 +308,11 @@ export function waterfall(r) {
 const LINES = { H: 0.08, He: 0.13, C: 0.22, N: 0.27, O: 0.33, Na: 0.42, Mg: 0.47, Al: 0.52, Si: 0.57, S: 0.64, Cl: 0.69, Ca: 0.76, Fe: 0.86 };
 export function spectro(r) {
   const { C, U, st, sys } = G, pl = getPlanet(sys, st.nav.target), act = st.nav.mode === 'orbit' ? clamp(st.survey.cov / 30, 0.05, 1) : 0.05;
-  const sh = r.h * 0.42, sy = r.y + U * 0.4;
+  const sh = r.h * 0.42, sy = r.y + U * 0.4, drift = phase('spectro', (1 - act) * 3);
   // spectrum trace with absorption lines
   C.beginPath();
   for (let i = 0; i <= 200; i++) {
-    const f = i / 200, x = r.x + f * r.w; let v = 0.75 - 0.35 * (f - 0.5) ** 2 + n1(f * 40 + G.now * (1 - act) * 3, 9) * 0.06 * (1.3 - act);
+    const f = i / 200, x = r.x + f * r.w; let v = 0.75 - 0.35 * (f - 0.5) ** 2 + n1(f * 40 + drift, 9) * 0.06 * (1.3 - act);
     for (const cp of pl.comp) { const p = LINES[cp.el]; if (p !== undefined) v -= (cp.pct / 100) * 1.4 * act * Math.exp(-((f - p) ** 2) / 0.00004); }
     const y = sy + sh * (1 - clamp(v, 0, 1)); i ? C.lineTo(x, y) : C.moveTo(x, y);
   }
@@ -365,7 +366,7 @@ export function sequence(r) {
 /* ---------- FTL drive ---------- */
 export function ftl(r) {
   const { C, U, st } = G, f = st.ftl, cx = r.x + r.w * 0.32, cy = r.y + r.h / 2, R = Math.min(r.w * 0.3, r.h * 0.46);
-  const n = 60, lit = Math.round((f.cap / 100) * n), spin = f.state === 'spool' ? G.now * (0.5 + f.cap / 40) : f.state === 'jump' ? G.now * 8 : G.now * 0.05;
+  const n = 60, lit = Math.round((f.cap / 100) * n), spin = phase('ftl', f.state === 'spool' ? 0.5 + f.cap / 40 : f.state === 'jump' ? 8 : 0.05);
   C.lineWidth = Math.max(2, R * 0.08);
   for (let i = 0; i < n; i++) { const a = (i / n) * TAU - Math.PI / 2; C.strokeStyle = col(i < lit ? (f.cap > 99 ? 'warn' : 'ink') : 'dim', i < lit ? 0.95 : 0.3); C.beginPath(); C.arc(cx, cy, R, a + 0.01, a + TAU / n - 0.02); C.stroke(); }
   C.lineWidth = lw(0.08);

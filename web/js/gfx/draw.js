@@ -36,6 +36,16 @@ export function line(x1, y1, x2, y2) { G.C.moveTo(x1, y1); G.C.lineTo(x2, y2); }
 export function dash(on) { G.C.setLineDash(on ? on : []); }
 export const condCol = () => (G.st.cond === 'red' ? G.TH.c.danger : G.st.cond === 'yellow' ? G.TH.c.warn : G.TH.c.ink);
 export const blink = (hz = 2) => Math.sin(G.now * TAU * hz / 2) > 0;
+// Integrated phase for animations whose speed varies. Writing G.now * rate makes the phase jump
+// whenever rate changes (G.now is large), so accumulate rate * elapsed time per key instead.
+const PH = new Map();
+export function phase(key, rate) {
+  let s = PH.get(key);
+  if (!s) PH.set(key, (s = { p: 0, t: G.now }));
+  let d = G.now - s.t; if (d < 0 || d > 0.25) d = 0; // first frame back, or the clock wrapped
+  s.p += d * rate; s.t = G.now;
+  return s.p;
+}
 export const statusCol = s => (s === 2 ? 'danger' : s === 1 ? 'warn' : 'ink');
 
 /* ---------- panel chrome ---------- */

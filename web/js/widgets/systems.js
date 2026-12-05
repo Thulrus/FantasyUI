@@ -1,5 +1,5 @@
 // Ship systems: schematic with power flow, crew vitals, target analysis, ship's log, comms decoder, header.
-import { G, col, lw, text, clip, measure, bigNum, blink, fitText, statusCol, corners, dash } from '../gfx/draw.js';
+import { G, col, lw, text, clip, measure, bigNum, blink, fitText, statusCol, corners, dash, phase } from '../gfx/draw.js';
 import { TAU, DEG, clamp, lerp, hash, fmtNum, clockStr, pad2, mix, rgba, n1 } from '../util.js';
 import { MAX_THRUST, RADAR_KM } from '../sim/ship.js';
 import { planetLabel, getPlanet } from '../sim/galaxy.js';
@@ -25,7 +25,7 @@ export function schematic(r) {
   // bridge
   C.fillStyle = col('panel'); C.beginPath(); C.moveTo(X(0.84), Y(-0.08)); C.lineTo(X(0.96), Y(-0.03)); C.lineTo(X(0.98), Y(0)); C.lineTo(X(0.96), Y(0.03)); C.lineTo(X(0.84), Y(0.08)); C.closePath(); C.fill(); C.stroke();
   // reactor
-  const rk = wall ? statusCol(wall) : 'ink', pulse = 0.5 + 0.5 * Math.sin(G.now * (2 + st.rx.thermal / 60));
+  const rk = wall ? statusCol(wall) : 'ink', pulse = 0.5 + 0.5 * Math.sin(phase('reactor', 2 + st.rx.thermal / 60));
   C.beginPath(); C.arc(X(0.2), Y(0), sh * 0.13, 0, TAU); C.fillStyle = col(rk, 0.15 + pulse * 0.25); C.fill(); C.strokeStyle = col(rk); C.stroke();
   C.beginPath(); C.arc(X(0.2), Y(0), sh * 0.07, 0, TAU); C.strokeStyle = col(rk, 0.7); C.stroke();
   // drive bell + plume
@@ -56,7 +56,7 @@ export function schematic(r) {
     C.strokeStyle = col(hot ? 'warn' : 'ink', 0.6); C.lineWidth = lw(0.07); C.beginPath(); C.moveTo(x, by); C.lineTo(x, ny - U * 1.1); C.stroke();
     // flowing packets: speed and density scale with draw
     const k = clamp(mw / 30, 0.05, 1);
-    for (let j = 0; j < 3; j++) { const f = ((G.now * (0.4 + k * 1.6) + j / 3 + i * 0.13) % 1); C.fillStyle = col(hot ? 'warn' : 'hi', 0.9); C.fillRect(x - U * 0.15, lerp(by, ny - U * 1.1, f) - U * 0.15, U * 0.3, U * 0.3); }
+    for (let j = 0; j < 3; j++) { const f = ((phase('bus' + i, 0.4 + k * 1.6) + j / 3 + i * 0.13) % 1); C.fillStyle = col(hot ? 'warn' : 'hi', 0.9); C.fillRect(x - U * 0.15, lerp(by, ny - U * 1.1, f) - U * 0.15, U * 0.3, U * 0.3); }
     C.strokeStyle = col(hot ? 'warn' : 'ink', 0.8); C.strokeRect(x - nw * 0.42, ny - U * 1.1, nw * 0.84, U * 2.2);
     fitText(n, x, ny - U * 0.45, U * 0.52, nw * 0.8, col('ink', 0.7), 'center', 'middle');
     fitText(mw.toFixed(1), x, ny + U * 0.5, U * 0.72, nw * 0.8, col(hot ? 'warn' : 'hi'), 'center', 'middle', 'num');
@@ -67,7 +67,7 @@ export function schematic(r) {
 }
 
 /* ---------- crew vitals ---------- */
-const ecg = p => { p = p % 1; return 0.12 * Math.exp(-((p - 0.18) ** 2) / 0.0012) - 0.15 * Math.exp(-((p - 0.285) ** 2) / 0.00008) + 1.0 * Math.exp(-((p - 0.31) ** 2) / 0.00012) - 0.25 * Math.exp(-((p - 0.335) ** 2) / 0.0001) + 0.25 * Math.exp(-((p - 0.55) ** 2) / 0.004); };
+const ecg = p => { p = ((p % 1) + 1) % 1; return 0.12 * Math.exp(-((p - 0.18) ** 2) / 0.0012) - 0.15 * Math.exp(-((p - 0.285) ** 2) / 0.00015) + 1.0 * Math.exp(-((p - 0.31) ** 2) / 0.00025) - 0.25 * Math.exp(-((p - 0.335) ** 2) / 0.0002) + 0.25 * Math.exp(-((p - 0.55) ** 2) / 0.004); };
 export function crew(r) {
   const { C, U, st } = G, list = st.crew, rh = r.h / list.length;
   list.forEach((c, i) => {
@@ -77,14 +77,20 @@ export function crew(r) {
     fitText(c.n, r.x, mid - U * 0.35, U * 0.75, nameW, col('hi'), 'left', 'middle');
     fitText(`${c.role} · ${c.sleep ? 'SLEEP' : c.loc}`, r.x, mid + U * 0.6, U * 0.55, nameW, col('ink', c.sleep ? 0.4 : 0.6), 'left', 'middle');
     const tx = r.x + nameW + U, tw = r.w - nameW - U * 9;
+    // beat phase is integrated so a drifting heart rate never makes the trace jump
+    const rate = c.hr / 60, bp = phase('ecg' + i, rate) + c.ph;
     if (tw > U * 3) {
-      const rate = c.hr / 60, sec = 4, span = tw;
+      // a 4 s sweep sampled on a fixed time grid, so each sample keeps its value as the trace scrolls
+      const sec = 4, N = 320, dts = sec / N, t0 = Math.floor(G.now / dts) * dts, yOf = v => mid - v * rh * 0.32 + rh * 0.08;
       C.beginPath();
-      for (let k = 0; k <= 120; k++) { const f = k / 120, tt = G.now - sec * (1 - f), v = ecg(tt * rate + c.ph) + n1(tt * 30, i) * 0.03; const px = tx + f * span, py = mid - v * rh * 0.32 + rh * 0.08; k ? C.lineTo(px, py) : C.moveTo(px, py); }
+      for (let k = 0; k <= N; k++) {
+        const ago = G.now - (t0 - k * dts), v = ecg(bp - ago * rate) + n1((t0 - k * dts) * 2.5, i) * 0.025;
+        const px = Math.max(tx, tx + tw * (1 - ago / sec)); k ? C.lineTo(px, yOf(v)) : C.moveTo(px, yOf(v));
+      }
       C.strokeStyle = col(hi ? 'warn' : 'ink', 0.9); C.lineWidth = lw(0.09); C.stroke();
-      const hx = tx + span; C.fillStyle = col('hi'); C.fillRect(hx - 2, mid - ecg(G.now * rate + c.ph) * rh * 0.32 + rh * 0.08 - 2, 4, 4);
+      C.fillStyle = col('hi'); C.fillRect(tx + tw - 2, yOf(ecg(bp)) - 2, 4, 4);
     }
-    const beat = ((G.now * c.hr) / 60 + c.ph) % 1 < 0.12;
+    const beat = (((bp - 0.27) % 1) + 1) % 1 < 0.12;
     text(Math.round(c.hr), r.x + r.w - U * 3.2, mid + U * 0.1, U * 1.4, col(hi ? 'warn' : 'hi'), 'right', 'middle', 'num');
     C.fillStyle = col('danger', beat ? 1 : 0.25); C.beginPath(); C.arc(r.x + r.w - U * 2.4, mid - U * 0.35, U * 0.28, 0, TAU); C.fill();
     text('BPM', r.x + r.w - U * 2.4, mid + U * 0.45, U * 0.5, col('ink', 0.55), 'center', 'middle');

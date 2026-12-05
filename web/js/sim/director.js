@@ -56,8 +56,7 @@ function microEvent(st) {
 export const SCENARIOS = {
   cruise: { name: 'Cruise', w: 0, steps: [
     { d: () => R.range(60, 110), enter(st) { setCond(st, 'green'); st.mode = 'CRUISE'; st.countdown = null; st.shld.set = 20; st.env.storm = 0; st.env.nebula = 0; st.survey.active = false; settle(st); },
-      tick(st, dt, s) { if (st.env.planet > 0) { st.env.planet = Math.max(0, st.env.planet - dt / 25); if (!st.env.planet) retarget(st); } // an aborted survey recedes astern
-        s.data.m = (s.data.m || 0) - dt; if (s.data.m <= 0) { s.data.m = R.range(2.5, 6); microEvent(st); } } },
+      tick(st, dt, s) { s.data.m = (s.data.m || 0) - dt; if (s.data.m <= 0) { s.data.m = R.range(2.5, 6); microEvent(st); } } },
   ] },
 
   burn: { name: 'Course correction', w: 3, ok: st => st.nav.mode === 'cruise', steps: [
@@ -134,7 +133,7 @@ export const SCENARIOS = {
         if (f.cap >= 100 && !st.countdown) { count(st, 'JUMP', 10); say(st, 'ENG', 'capacitors full, field coherent', 1); } },
       done: st => st.countdown && st.t >= st.countdown.at },
     { d: 3.5, enter(st) { st.ftl.state = 'jump'; st.countdown = null; st.nav.mode = 'jump'; say(st, 'NAV', 'JUMP', 2); }, tick(st, dt, s) { st.fx.warp = Math.min(1, s.t / 2.5); } },
-    { d: 9, enter(st, s) { st.sysSeed = s.data.ns; st.visited = []; st.jumps++; const sys = system(st); st.nav.target = sys.target; st.nav.mode = 'cruise'; st.nav.distKm = R.range(1, 3.5) * AU;
+    { d: 9, enter(st, s) { st.sysSeed = s.data.ns; st.visited = []; st.jumps++; const sys = system(st); st.nav.target = sys.target; st.nav.mode = 'cruise'; st.nav.distKm = R.range(1, 3.5) * AU; st.env.planet = 0;
       st.nav.refStarAU = R.range(1, 4); st.nav.speed = R.range(30, 70); st.contacts = []; st.fx.flash = 1; st.fx.warp = 0; st.ftl.state = 'cool'; st.ftl.cap = 4; st.ftl.coh = 0; st.comms.relayKm = R.range(2, 5) * 1e9;
       say(st, 'NAV', `arrival ${sys.full}, class ${sys.cls}, ${sys.planets.length} bodies`, 1); say(st, 'COMMS', 'relay acquisition in progress'); },
       tick(st, dt) { st.ftl.coilT = Math.min(4.2, st.ftl.coilT + dt * 0.1); } },
@@ -172,7 +171,17 @@ function choose(st) {
   return 'cruise';
 }
 
+// A planet left in view by an interrupted survey recedes astern whatever scenario runs next. This has to
+// live outside any one scenario: if it only ran during cruise, a jump or burn started meanwhile would
+// freeze the planet in the forward view (and carry it into the next system). A jump clears it quickly.
+function recede(st, dt) {
+  if (st.nav.mode !== 'cruise' || st.env.planet <= 0) return;
+  st.env.planet = Math.max(0, st.env.planet - dt / (st.scn.id === 'jump' ? 6 : 25));
+  if (!st.env.planet && st.scn.id !== 'jump') retarget(st);
+}
+
 export function direct(st, dt) {
+  recede(st, dt);
   const s = st.scn, sc = SCENARIOS[s.id], stp = sc.steps[s.i];
   s.t += dt;
   stp.tick?.(st, dt, s);

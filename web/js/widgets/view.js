@@ -80,7 +80,11 @@ export function viewscreen(r) {
     }
   }
   // dust: local streaks for a sense of speed
-  const sp = inJump ? 3 : n.mode === 'orbit' ? 0.05 : n.mode === 'cruise' ? 0.08 + Math.min(0.5, n.speed / 250) : 0.25;
+  // Near a planet (approach, insertion, orbit, departure, or one receding after an aborted survey) the
+  // view should hold almost still: the dust slows to a slow drift and thins out, so nothing zooms past.
+  const nearP = inJump ? 0 : ['approach', 'insert', 'orbit', 'depart'].includes(n.mode) ? 1 : clamp(st.env.planet * 1.5, 0, 1);
+  const spFree = inJump ? 3 : 0.08 + Math.min(0.5, n.speed / 250), spNear = n.mode === 'orbit' ? 0.006 : 0.015;
+  const sp = spFree + (spNear - spFree) * nearP, dustA = 1 - 0.7 * nearP;
   C.lineCap = 'round';
   for (const d of dust) {
     d.z -= sp * G.dt;
@@ -88,7 +92,7 @@ export function viewscreen(r) {
     if (d.z < 0.04 || Math.abs(d.x) > 1.2 || Math.abs(d.y) > 1.2) { d.x = R.range(-1, 1); d.y = R.range(-1, 1); d.z = 1; }
     const f = r.w * 0.18, x1 = cx + (d.x / d.z) * f, y1 = cy + (d.y / d.z) * f, z0 = Math.min(1, d.z + sp * 0.06), x0 = cx + (d.x / z0) * f, y0 = cy + (d.y / z0) * f;
     if (x1 < r.x || x1 > r.x + r.w || y1 < r.y || y1 > r.y + r.h) { d.z = 0; continue; }
-    C.strokeStyle = col('ink', clamp((1 - d.z) * 0.9, 0, 0.8)); C.lineWidth = Math.max(1, U * 0.1 * (1.1 - d.z));
+    C.strokeStyle = col('ink', clamp((1 - d.z) * 0.9, 0, 0.8) * dustA); C.lineWidth = Math.max(1, U * 0.1 * (1.1 - d.z));
     C.beginPath(); C.moveTo(x0, y0); C.lineTo(x1 + 0.01, y1); C.stroke();
   }
   // jump tunnel
